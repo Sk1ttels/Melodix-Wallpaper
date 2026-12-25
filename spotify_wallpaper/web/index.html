@@ -1,0 +1,1665 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<title>Live Spotify Wallpaper 200Hz Complete Edition</title>
+<style>
+  @font-face { font-family: "Oswald"; src: url("/fonts/Oswald.ttf"); font-weight: 200 700; }
+  * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; }
+  body {
+    background: #09090d;
+    color: #fff;
+    height: 100vh;
+    width: 100vw;
+    overflow: hidden;
+    font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, "Ubuntu", "Noto Sans", sans-serif;
+    --c1: #ffbe76;
+    --c2: #ff7979;
+    --c3: #686de0;
+  }
+
+  body.night-mode { filter: brightness(0.65); }
+
+  body.eco-paused *,
+  body.eco-paused *::before,
+  body.eco-paused *::after {
+    animation-play-state: paused !important;
+    transition: none !important;
+  }
+
+  .ambient-bg {
+    position: fixed;
+    inset: -25%;
+    z-index: 0;
+    filter: blur(95px) saturate(160%);
+    opacity: 0.52;
+    will-change: transform;
+  }
+  body.theme-minimal .ambient-bg {
+    opacity: 0.28;
+    filter: blur(130px) saturate(110%);
+  }
+  .orb {
+    position: absolute;
+    border-radius: 50%;
+    transition: background 2s ease;
+    will-change: transform;
+  }
+  .orb-1 {
+    width: 55vw; height: 55vw;
+    top: -10%; left: -10%;
+    background: var(--c1);
+    animation: float1 16s ease-in-out infinite alternate;
+  }
+  .orb-2 {
+    width: 60vw; height: 60vw;
+    bottom: -15%; right: -10%;
+    background: var(--c2);
+    animation: float2 20s ease-in-out infinite alternate;
+  }
+  .orb-3 {
+    width: 45vw; height: 45vw;
+    top: 30%; left: 35%;
+    background: var(--c3);
+    animation: float3 18s ease-in-out infinite alternate;
+  }
+  @keyframes float1 { 0% { transform: translate3d(0, 0, 0) scale(1); } 100% { transform: translate3d(12vw, 8vh, 0) scale(1.15); } }
+  @keyframes float2 { 0% { transform: translate3d(0, 0, 0) scale(1.1); } 100% { transform: translate3d(-10vw, -12vh, 0) scale(0.95); } }
+  @keyframes float3 { 0% { transform: translate3d(0, 0, 0) scale(0.9); } 100% { transform: translate3d(-8vw, 10vh, 0) scale(1.2); } }
+
+  .cyber-grid {
+    display: none;
+    position: fixed;
+    left: -50%;
+    right: -50%;
+    bottom: -15%;
+    height: 55vh;
+    z-index: 1;
+    background-image:
+      linear-gradient(to right, rgba(255, 255, 255, 0.08) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(255, 255, 255, 0.08) 1px, transparent 1px);
+    background-size: 60px 45px;
+    transform: perspective(360px) rotateX(68deg);
+    transform-origin: center bottom;
+    animation: gridMove 2.5s linear infinite;
+    mask-image: linear-gradient(to top, black 20%, transparent 95%);
+    -webkit-mask-image: linear-gradient(to top, black 20%, transparent 95%);
+    pointer-events: none;
+  }
+  body.theme-cyber .cyber-grid { display: block; }
+  @keyframes gridMove {
+    0% { background-position: 0 0; }
+    100% { background-position: 0 45px; }
+  }
+
+  .vignette {
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    background: radial-gradient(circle at 50% 42%, rgba(8, 8, 12, 0.36) 0%, rgba(5, 5, 9, 0.88) 100%);
+  }
+
+  #fxCanvas {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    z-index: 2;
+    pointer-events: none;
+  }
+
+  .marquee-bg {
+    position: fixed;
+    top: 52%;
+    left: 0;
+    width: 200%;
+    transform: translate3d(0, -50%, 0);
+    z-index: 1;
+    font-family: "Impact", "Oswald", "Segoe UI Black", sans-serif;
+    font-size: 16vw;
+    white-space: nowrap;
+    color: transparent;
+    -webkit-text-stroke: 2px rgba(255, 255, 255, 0.045);
+    pointer-events: none;
+    will-change: transform;
+    animation: marqueeScroll 28s linear infinite;
+    transition: opacity 0.8s ease;
+  }
+  body.idle-mode .marquee-bg,
+  body.theme-minimal .marquee-bg { opacity: 0; }
+  @keyframes marqueeScroll {
+    0% { transform: translate3d(0, -50%, 0); }
+    100% { transform: translate3d(-50%, -50%, 0); }
+  }
+
+  .stage {
+    position: relative;
+    z-index: 3;
+    height: 100vh;
+    width: 100vw;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding-bottom: 8vh;
+    will-change: transform;
+    transition: opacity 0.8s ease;
+  }
+  body.idle-mode .stage { opacity: 0; pointer-events: none; }
+
+  .lyrics-viewport {
+    width: 88vw;
+    height: 62vh;
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    mask-image: linear-gradient(to bottom, transparent 0%, black 18%, black 82%, transparent 100%);
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 18%, black 82%, transparent 100%);
+  }
+
+  .lyrics-track {
+    position: absolute;
+    top: 50%;
+    left: 0;
+    width: 100%;
+    will-change: transform;
+    transition: transform 0.30s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .lyric-row {
+    text-align: center;
+    padding: 14px 20px;
+    font-family: "Impact", "Oswald", "Segoe UI Black", sans-serif;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+    font-size: 3.1vw;
+    line-height: 1.25;
+    color: rgba(255, 255, 255, 0.14);
+    transform: scale(0.88) translateZ(0);
+    will-change: transform, color;
+    transition: transform 0.30s cubic-bezier(0.22, 1, 0.36, 1), color 0.30s ease;
+  }
+
+  body.font-modern .lyric-row {
+    font-family: "Segoe UI", -apple-system, sans-serif;
+    font-weight: 800;
+    text-transform: none;
+    letter-spacing: -0.02em;
+  }
+
+  body.font-cyber .lyric-row {
+    font-family: "Consolas", "Menlo", "DejaVu Sans Mono", "Courier New", monospace;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+  }
+
+  body.font-serif .lyric-row {
+    font-family: "Georgia", "Times New Roman", serif;
+    font-weight: 700;
+    font-style: italic;
+    text-transform: none;
+  }
+
+  .lyric-row.near {
+    color: rgba(255, 255, 255, 0.32);
+    transform: scale(0.94) translateZ(0);
+  }
+
+  .lyric-row.active {
+    font-size: 5.2vw;
+    transform: scale(1) translateZ(0);
+    color: rgba(255, 255, 255, 0.42);
+    padding: 20px 10px;
+  }
+
+  .word {
+    display: inline-block;
+    margin: 0 0.22em;
+    will-change: transform;
+    transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1), color 0.15s ease;
+  }
+
+  .word.sung {
+    color: #ffffff;
+    text-shadow: 0 0 14px rgba(255, 255, 255, 0.3);
+  }
+
+  .word.current {
+    transform: scale(1.14) translate3d(0, -5px, 0);
+    background: linear-gradient(90deg, var(--c1), #ffffff, var(--c2), var(--c1));
+    background-size: 300% 100%;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: colorShift 2.5s linear infinite;
+  }
+
+  @keyframes colorShift {
+    0% { background-position: 0% 50%; }
+    100% { background-position: 100% 50%; }
+  }
+
+  .tapsync-bar {
+    display: none;
+    position: fixed;
+    top: 28px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 20;
+    background: rgba(15, 16, 22, 0.85);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    padding: 10px 18px;
+    border-radius: 14px;
+    align-items: center;
+    gap: 14px;
+    font-size: 0.88rem;
+  }
+  body.tapsync-active .tapsync-bar { display: flex; }
+  .tap-btn {
+    background: var(--c1);
+    color: #09090d;
+    border: none;
+    font-weight: 800;
+    padding: 5px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+
+  .todo-widget {
+    position: fixed;
+    left: 3vw;
+    top: 3.5vh;
+    z-index: 12;
+    width: 260px;
+    background: rgba(12, 13, 18, 0.45);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    backdrop-filter: blur(10px);
+    border-radius: 14px;
+    padding: 10px 14px;
+    opacity: 0.32;
+    transition: opacity 0.25s ease, transform 0.25s ease;
+  }
+  .todo-widget:hover,
+  .todo-widget:focus-within { opacity: 0.96; }
+  body.todo-hidden .todo-list,
+  body.todo-hidden .todo-input-row { display: none; }
+  .todo-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.76rem;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    color: var(--c1);
+    cursor: pointer;
+  }
+  .todo-list {
+    margin-top: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    max-height: 150px;
+    overflow-y: auto;
+  }
+  .todo-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.82rem;
+    color: rgba(255, 255, 255, 0.88);
+    padding: 3px 6px;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.05);
+    cursor: pointer;
+  }
+  .todo-item.done span { text-decoration: line-through; opacity: 0.45; }
+  .todo-del { color: rgba(255, 255, 255, 0.4); font-weight: 700; padding-left: 8px; }
+  .todo-del:hover { color: #ff7979; }
+  .todo-input-row { margin-top: 7px; display: flex; gap: 6px; }
+  .todo-input {
+    width: 100%;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 7px;
+    padding: 4px 8px;
+    color: #fff;
+    font-size: 0.78rem;
+    outline: none;
+    user-select: text;
+  }
+
+  .history-popover {
+    display: none;
+    position: fixed;
+    left: 3vw;
+    bottom: 156px;
+    z-index: 15;
+    width: 340px;
+    background: rgba(12, 13, 18, 0.88);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    backdrop-filter: blur(14px);
+    border-radius: 16px;
+    padding: 12px 14px;
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65);
+  }
+  .history-popover.open { display: block; }
+  .hist-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.76rem;
+    font-weight: 800;
+    color: var(--c1);
+    margin-bottom: 8px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  }
+  .hist-list { display: flex; flex-direction: column; gap: 6px; max-height: 210px; overflow-y: auto; }
+  .hist-item { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 0.8rem; }
+  .hist-name { color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hist-time { color: rgba(255, 255, 255, 0.45); font-size: 0.72rem; flex-shrink: 0; }
+
+  .bottom-left {
+    position: fixed;
+    left: 3vw;
+    bottom: 72px;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    transition: opacity 0.7s ease, transform 0.7s ease;
+  }
+  body.idle-mode .bottom-left { opacity: 0; transform: translate3d(0, 20px, 0); pointer-events: none; }
+
+  .cover-box {
+    width: 72px;
+    height: 72px;
+    border-radius: 14px;
+    overflow: hidden;
+    position: relative;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.65), 0 0 22px var(--c1);
+    background: rgba(255, 255, 255, 0.06);
+    flex-shrink: 0;
+    will-change: transform;
+    transition: border-radius 0.4s ease;
+  }
+  .cover-box img { width: 100%; height: 100%; object-fit: cover; }
+
+  body.theme-vinyl .cover-box {
+    border-radius: 50%;
+    border: 3px solid rgba(255, 255, 255, 0.22);
+    animation: vinylSpin 9s linear infinite;
+    animation-play-state: paused;
+  }
+  body.theme-vinyl.is-playing .cover-box { animation-play-state: running; }
+  body.theme-vinyl .cover-box::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 14px;
+    height: 14px;
+    transform: translate(-50%, -50%);
+    border-radius: 50%;
+    background: #0c0c12;
+    border: 2px solid rgba(255, 255, 255, 0.45);
+  }
+  @keyframes vinylSpin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+  .meta-info { display: flex; flex-direction: column; gap: 4px; }
+  .title-row { display: flex; align-items: center; gap: 8px; }
+  .song-title {
+    font-size: 1.25rem;
+    font-weight: 800;
+    color: #fff;
+    max-width: 280px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .media-btns { display: flex; align-items: center; gap: 5px; opacity: 0.78; transition: opacity 0.2s ease; }
+  .bottom-left:hover .media-btns { opacity: 1; }
+  .m-btn {
+    background: rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    color: #fff;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.75rem;
+    cursor: pointer;
+    transition: background 0.15s ease, transform 0.1s ease, color 0.15s ease;
+  }
+  .m-btn:hover { background: rgba(255, 255, 255, 0.28); transform: scale(1.08); }
+  .m-btn.liked { color: #1db954; border-color: #1db954; }
+
+  .song-artist {
+    font-size: 0.95rem;
+    color: rgba(255, 255, 255, 0.65);
+    max-width: 340px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .progress-row { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
+  .bar-bg {
+    width: 210px;
+    height: 6px;
+    background: rgba(255, 255, 255, 0.16);
+    border-radius: 99px;
+    overflow: hidden;
+    cursor: pointer;
+    position: relative;
+  }
+  .bar-bg:hover { height: 8px; }
+  .bar-fill {
+    height: 100%;
+    width: 100%;
+    transform-origin: left center;
+    transform: scaleX(0);
+    background: linear-gradient(90deg, var(--c1), var(--c2));
+    border-radius: 99px;
+    will-change: transform;
+  }
+  .timer-txt {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.55);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .sync-controls { display: flex; align-items: center; gap: 5px; opacity: 0.4; transition: opacity 0.25s ease; margin-left: 4px; }
+  .bottom-left:hover .sync-controls { opacity: 1; }
+  .sync-btn {
+    background: rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    color: #fff;
+    font-size: 0.7rem;
+    font-weight: 700;
+    padding: 2px 6px;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  .sync-btn:hover { background: rgba(255, 255, 255, 0.28); }
+  .sync-val {
+    font-size: 0.7rem;
+    color: rgba(255, 255, 255, 0.85);
+    min-width: 38px;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .bottom-right {
+    position: fixed;
+    right: 3.2vw;
+    bottom: 70px;
+    z-index: 5;
+    text-align: right;
+  }
+  .top-widgets { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-bottom: 6px; }
+  .clock-big {
+    font-size: 4.6rem;
+    font-weight: 800;
+    line-height: 0.95;
+    letter-spacing: -0.03em;
+    color: rgba(255, 255, 255, 0.92);
+    text-shadow: 0 6px 28px rgba(0, 0, 0, 0.5);
+    font-variant-numeric: tabular-nums;
+  }
+  .date-row { display: flex; align-items: center; justify-content: flex-end; gap: 7px; margin-top: 8px; flex-wrap: wrap; }
+  .date-big { font-size: 1.25rem; font-weight: 600; color: var(--c1); opacity: 0.9; transition: color 1.5s ease; }
+  .sys-badge {
+    font-size: 0.70rem;
+    font-weight: 700;
+    color: rgba(255, 255, 255, 0.65);
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    padding: 2px 8px;
+    border-radius: 99px;
+    font-variant-numeric: tabular-nums;
+  }
+  .pomo-badge {
+    color: #ffbe76;
+    border-color: rgba(255, 190, 118, 0.4);
+    background: rgba(255, 190, 118, 0.14);
+  }
+  .mode-btn { cursor: pointer; transition: background 0.15s ease, color 0.15s ease; }
+  .mode-btn:hover { background: rgba(255, 255, 255, 0.24); color: #fff; }
+
+  #spectrumCanvas {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 48px;
+    width: 100vw;
+    height: 48px;
+    z-index: 4;
+    pointer-events: none;
+    transition: opacity 0.8s ease;
+  }
+  body.idle-mode #spectrumCanvas { opacity: 0.25; }
+</style>
+</head>
+<body class="idle-mode theme-neon">
+
+<div class="ambient-bg" id="ambientBg">
+  <div class="orb orb-1"></div>
+  <div class="orb orb-2"></div>
+  <div class="orb orb-3"></div>
+</div>
+<div class="cyber-grid"></div>
+<div class="vignette"></div>
+<canvas id="fxCanvas"></canvas>
+<div class="marquee-bg" id="marqueeBg">SPOTIFY LIVE WALLPAPER • SPOTIFY LIVE WALLPAPER • </div>
+
+<div class="todo-widget" id="todoWidget">
+  <div class="todo-header" onclick="toggleTodoCollapse()">
+    <span>ЗАВДАННЯ НА СЬОГОДНІ</span>
+    <span id="todoToggleIcon">▾</span>
+  </div>
+  <div class="todo-list" id="todoList"></div>
+  <div class="todo-input-row">
+    <input class="todo-input" id="todoInput" type="text" placeholder="Додати справу + Enter..." onkeydown="addTodoKey(event)">
+  </div>
+</div>
+
+<div class="history-popover" id="historyPopover">
+  <div class="hist-head">
+    <span>ІСТОРІЯ ТРЕКІВ</span>
+    <span id="wrappedStats">Сьогодні: 0 хв</span>
+  </div>
+  <div class="hist-list" id="histList"></div>
+</div>
+
+<div class="tapsync-bar" id="tapSyncBar">
+  <span>Натискай <b>ПРОБІЛ</b> у такт початку кожного рядка (<span id="tapProgress">0 / 0</span>)</span>
+  <button class="tap-btn" onclick="saveTapSync()">Зберегти LRC</button>
+</div>
+
+<div class="stage" id="stageEl">
+  <div class="lyrics-viewport">
+    <div class="lyrics-track" id="lyricsTrack">
+      <div class="lyric-row active"><span class="word current">УВІМКНИ ТРЕК У SPOTIFY</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="bottom-left">
+  <div class="cover-box" id="coverBox">
+    <img id="coverImg" src="" alt="">
+  </div>
+  <div class="meta-info">
+    <div class="title-row">
+      <div class="song-title" id="songTitle">Очікування Spotify...</div>
+      <div class="media-btns">
+        <button class="m-btn" onclick="mediaCmd('prev')" title="Попередній трек">⏮</button>
+        <button class="m-btn" id="playPauseBtn" onclick="mediaCmd('toggle')" title="Пауза / Відтворити">⏯</button>
+        <button class="m-btn" onclick="mediaCmd('next')" title="Наступний трек">⏭</button>
+        <button class="m-btn" id="likeBtn" onclick="likeTrack()" title="Зберегти в Уподобані Spotify">♥</button>
+        <button class="m-btn" onclick="toggleHistory()" title="Історія прослуханих треків">🕒</button>
+      </div>
+    </div>
+    <div class="song-artist" id="songArtist">Запусти музику в програмі</div>
+    <div class="progress-row">
+      <div class="bar-bg" id="barBg" onclick="seekTrack(event)" title="Клікніть для перемотування">
+        <div class="bar-fill" id="barFill"></div>
+      </div>
+      <div class="timer-txt" id="timerTxt">00:00 / 00:00</div>
+      <div class="sync-controls" title="Підкрутити затримку тексту (стрілки Вліво/Вправо)">
+        <button class="sync-btn" onclick="changeOffset(-0.1)">-0.1с</button>
+        <span class="sync-val" id="offsetVal">0.00с</span>
+        <button class="sync-btn" onclick="changeOffset(0.1)">+0.1с</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="bottom-right">
+  <div class="top-widgets">
+    <span class="sys-badge" id="wrappedMiniBadge" title="Час прослуховування сьогодні">🎵 0 хв</span>
+    <span class="sys-badge pomo-badge" id="pomoBadge" style="display:none;">ФОКУС 25:00</span>
+    <span class="sys-badge" id="weatherBadge">Київ • ...</span>
+  </div>
+  <div class="clock-big" id="clockBig">00:00</div>
+  <div class="date-row">
+    <span class="sys-badge mode-btn" id="clearSnowBtn" onclick="clearSnowAndFrost()" title="Почистити сніг та іній">🧹 СНІГ</span>
+    <span class="sys-badge mode-btn" id="fontBtn" onclick="cycleFont()" title="Змінити шрифт караоке">IMPACT</span>
+    <span class="sys-badge mode-btn" id="themeBtn" onclick="cycleTheme()" title="Змінити тему шпалер">NEON</span>
+    <span class="sys-badge mode-btn" id="specModeBtn" onclick="cycleSpecMode()" title="Змінити стиль візуалізатора">ХВИЛЯ</span>
+    <span class="sys-badge" id="cpuBadge">CPU 0%</span>
+    <span class="date-big" id="dateBig">Четвер, 3 грудня</span>
+  </div>
+</div>
+
+<canvas id="spectrumCanvas"></canvas>
+<canvas id="paletteCanvas" width="32" height="32" style="display:none;"></canvas>
+
+<script>
+const API_BASE = location.origin;
+// Назви й тексти приходять з інтернету, тож у розмітку вставляємо їх лише екранованими
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const NL = String.fromCharCode(10);
+
+let lyricsOffset = parseFloat(localStorage.getItem('spotify_lyrics_offset') || '0.0');
+document.getElementById('offsetVal').textContent = `${lyricsOffset >= 0 ? '+' : ''}${lyricsOffset.toFixed(2)}с`;
+
+function changeOffset(delta) {
+  lyricsOffset = Math.round((lyricsOffset + delta) * 100) / 100;
+  localStorage.setItem('spotify_lyrics_offset', lyricsOffset);
+  document.getElementById('offsetVal').textContent = `${lyricsOffset >= 0 ? '+' : ''}${lyricsOffset.toFixed(2)}с`;
+}
+
+let todos = JSON.parse(localStorage.getItem('spotify_wall_todos') || '[]');
+let todoCollapsed = localStorage.getItem('spotify_todo_collapsed') === '1';
+
+function renderTodos() {
+  document.body.classList.toggle('todo-hidden', todoCollapsed);
+  document.getElementById('todoToggleIcon').textContent = todoCollapsed ? '▸' : '▾';
+  const listEl = document.getElementById('todoList');
+  listEl.innerHTML = todos.map((t, idx) => `
+    <div class="todo-item ${t.done ? 'done' : ''}" onclick="toggleTodo(${idx})">
+      <span>${esc(t.text)}</span>
+      <span class="todo-del" onclick="deleteTodo(event, ${idx})">×</span>
+    </div>
+  `).join('');
+}
+function toggleTodoCollapse() {
+  todoCollapsed = !todoCollapsed;
+  localStorage.setItem('spotify_todo_collapsed', todoCollapsed ? '1' : '0');
+  renderTodos();
+}
+function addTodoKey(e) {
+  if (e.key === 'Enter' && e.target.value.trim()) {
+    todos.push({ text: e.target.value.trim(), done: false });
+    e.target.value = '';
+    localStorage.setItem('spotify_wall_todos', JSON.stringify(todos));
+    renderTodos();
+  }
+}
+function toggleTodo(idx) {
+  todos[idx].done = !todos[idx].done;
+  localStorage.setItem('spotify_wall_todos', JSON.stringify(todos));
+  renderTodos();
+}
+function deleteTodo(e, idx) {
+  e.stopPropagation();
+  todos.splice(idx, 1);
+  localStorage.setItem('spotify_wall_todos', JSON.stringify(todos));
+  renderTodos();
+}
+renderTodos();
+
+let trackHistory = JSON.parse(localStorage.getItem('spotify_track_history') || '[]');
+const todayKey = new Date().toISOString().slice(0, 10);
+let statsData = JSON.parse(localStorage.getItem('spotify_daily_stats') || '{}');
+if (statsData.date !== todayKey) {
+  statsData = { date: todayKey, seconds: 0, artists: {} };
+}
+
+function addTrackToHistory(title, artist) {
+  const nowStr = new Date().toTimeString().slice(0, 5);
+  if (trackHistory.length > 0 && trackHistory[0].title === title && trackHistory[0].artist === artist) return;
+  trackHistory.unshift({ title, artist, time: nowStr });
+  if (trackHistory.length > 20) trackHistory.pop();
+  localStorage.setItem('spotify_track_history', JSON.stringify(trackHistory));
+  renderHistory();
+}
+
+function renderHistory() {
+  const mins = Math.floor((statsData.seconds || 0) / 60);
+  let topArtist = "";
+  let maxSec = 0;
+  for (const [art, sec] of Object.entries(statsData.artists || {})) {
+    if (sec > maxSec) { maxSec = sec; topArtist = art; }
+  }
+  const topLabel = topArtist ? ` • Топ: ${topArtist}` : '';
+  document.getElementById('wrappedStats').textContent = `Сьогодні: ${mins} хв${topLabel}`;
+  document.getElementById('wrappedMiniBadge').textContent = `🎵 ${mins} хв`;
+
+  const listEl = document.getElementById('histList');
+  if (trackHistory.length === 0) {
+    listEl.innerHTML = `<div class="hist-item"><span class="hist-name" style="opacity:0.5;">Поки що порожньо</span></div>`;
+    return;
+  }
+  listEl.innerHTML = trackHistory.map(item => `
+    <div class="hist-item">
+      <span class="hist-name"><b>${esc(item.title)}</b> — ${esc(item.artist)}</span>
+      <span class="hist-time">${item.time}</span>
+    </div>
+  `).join('');
+}
+function toggleHistory() {
+  renderHistory();
+  document.getElementById('historyPopover').classList.toggle('open');
+}
+renderHistory();
+
+const THEMES = [
+  { id: "theme-neon", label: "NEON" },
+  { id: "theme-vinyl", label: "VINYL" },
+  { id: "theme-cyber", label: "CYBER" },
+  { id: "theme-minimal", label: "MINIMAL" }
+];
+let themeIdx = parseInt(localStorage.getItem('spotify_theme_idx') || '0', 10) % THEMES.length;
+function applyTheme() {
+  THEMES.forEach(t => document.body.classList.remove(t.id));
+  document.body.classList.add(THEMES[themeIdx].id);
+  document.getElementById('themeBtn').textContent = THEMES[themeIdx].label;
+}
+function cycleTheme() {
+  themeIdx = (themeIdx + 1) % THEMES.length;
+  localStorage.setItem('spotify_theme_idx', themeIdx);
+  applyTheme();
+}
+applyTheme();
+
+const FONTS = [
+  { id: "font-impact", label: "IMPACT" },
+  { id: "font-modern", label: "MODERN" },
+  { id: "font-cyber", label: "MONO" },
+  { id: "font-serif", label: "SERIF" }
+];
+let fontIdx = parseInt(localStorage.getItem('spotify_font_idx') || '0', 10) % FONTS.length;
+function applyFont() {
+  FONTS.forEach(f => document.body.classList.remove(f.id));
+  document.body.classList.add(FONTS[fontIdx].id);
+  document.getElementById('fontBtn').textContent = FONTS[fontIdx].label;
+}
+function cycleFont() {
+  fontIdx = (fontIdx + 1) % FONTS.length;
+  localStorage.setItem('spotify_font_idx', fontIdx);
+  applyFont();
+}
+applyFont();
+
+const SPEC_MODES = ["ХВИЛЯ", "СМУЖКИ", "ІМПУЛЬС"];
+let specMode = parseInt(localStorage.getItem('spotify_spec_mode') || '0', 10) % SPEC_MODES.length;
+document.getElementById('specModeBtn').textContent = SPEC_MODES[specMode];
+
+function cycleSpecMode() {
+  specMode = (specMode + 1) % SPEC_MODES.length;
+  localStorage.setItem('spotify_spec_mode', specMode);
+  document.getElementById('specModeBtn').textContent = SPEC_MODES[specMode];
+}
+
+function mediaCmd(action) {
+  fetch(`${API_BASE}/api/control?action=${action}`).catch(() => {});
+}
+
+function likeTrack() {
+  const btn = document.getElementById('likeBtn');
+  btn.classList.add('liked');
+  setTimeout(() => btn.classList.remove('liked'), 1500);
+  fetch(`${API_BASE}/api/control?action=like`).catch(() => {});
+}
+
+function seekTrack(e) {
+  if (duration <= 0) return;
+  const rect = document.getElementById('barBg').getBoundingClientRect();
+  const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+  const targetSec = ratio * duration;
+  rawPosition = targetSec;
+  lastSyncTime = performance.now();
+  fetch(`${API_BASE}/api/control?action=seek&pos=${targetSec.toFixed(2)}`).catch(() => {});
+}
+
+let tapSyncActive = false;
+let tapIndex = 0;
+let tapRecordedLines = [];
+let currentSongTitle = "";
+let currentSongArtist = "";
+
+function formatLrcTag(sec) {
+  const m = Math.floor(sec / 60);
+  const s = Math.floor(sec % 60);
+  const ms = Math.floor((sec - Math.floor(sec)) * 100);
+  return `[${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}.${String(ms).padStart(2, '0')}]`;
+}
+
+function saveTapSync() {
+  if (tapRecordedLines.length === 0) return;
+  const lrcText = tapRecordedLines.map(item => `${formatLrcTag(item.time)} ${item.text}`).join(NL);
+  fetch(`${API_BASE}/api/save_lrc`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ title: currentSongTitle, artist: currentSongArtist, lrc: lrcText })
+  }).then(() => {
+    parsedLines = parseKaraokeLRC(lrcText, duration);
+    renderAllLines();
+    tapSyncActive = false;
+    document.body.classList.remove('tapsync-active');
+  }).catch(() => {});
+}
+
+window.addEventListener('keydown', (e) => {
+  if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
+  if (e.key === 'ArrowLeft') changeOffset(-0.1);
+  if (e.key === 'ArrowRight') changeOffset(0.1);
+  if (e.code === 'Space' && tapSyncActive && parsedLines.length > 0) {
+    e.preventDefault();
+    const curSec = rawPosition + (isPlaying ? (performance.now() - lastSyncTime) / 1000 : 0);
+    if (tapIndex < parsedLines.length) {
+      const lineObj = parsedLines[tapIndex];
+      lineObj.time = curSec;
+      tapRecordedLines.push({ time: curSec, text: lineObj.text });
+      tapIndex++;
+      document.getElementById('tapProgress').textContent = `${tapIndex} / ${parsedLines.length}`;
+      if (tapIndex >= parsedLines.length) saveTapSync();
+    }
+  }
+});
+
+const TARGET_FPS = 200;
+const FRAME_INTERVAL = 1000 / TARGET_FPS;
+const FX_INTERVAL = 1000 / 75;
+
+const DAYS_UA = ["Неділя", "Понеділок", "Вівторок", "Середа", "Четвер", "П’ятниця", "Субота"];
+const MONTHS_UA = ["січня", "лютого", "березня", "квітня", "травня", "червня", "липня", "серпня", "вересня", "жовтня", "листопада", "грудня"];
+
+let currentTrackKey = "";
+let parsedLines = [];
+let rawPosition = 0;
+let lastSyncTime = performance.now();
+let isPlaying = false;
+let isEcoPaused = false;
+let isPolling = false;
+let duration = 0;
+let lastActiveLine = -1;
+let lastActiveWord = -1;
+let lastTimerSec = -1;
+let lastFrameTime = 0;
+let lastFxTime = 0;
+
+let targetBass = 0, currentBass = 0;
+let targetKick = 0, currentKick = 0;
+let targetSpectrum = new Array(32).fill(0);
+let currentSpectrum = new Array(32).fill(0);
+let targetCursor = [0.5, 0.5];
+let currentCursor = [0.5, 0.5];
+let prevCursorX = window.innerWidth * 0.5;
+let mouseDown = false;
+let nativeClicks = true;
+let lastBurstStamp = 0;
+let pauseStartedAt = performance.now();
+
+let snowEnabled = true, frostEnabled = true, particlesEnabled = true, ringEnabled = true;
+let c1Rgb = [255, 190, 118], c2Rgb = [255, 121, 121], c3Rgb = [104, 109, 224];
+let c1Hex = "rgb(255, 190, 118)", c2Hex = "rgb(255, 121, 121)";
+
+const specCanvas = document.getElementById('spectrumCanvas');
+const specCtx = specCanvas.getContext('2d');
+const fxCanvas = document.getElementById('fxCanvas');
+const fxCtx = fxCanvas.getContext('2d');
+const frostCanvas = document.createElement('canvas');
+const frostCtx = frostCanvas.getContext('2d');
+
+function initFrostLayer() {
+  const w = frostCanvas.width, h = frostCanvas.height;
+  frostCtx.globalCompositeOperation = 'source-over';
+  frostCtx.clearRect(0, 0, w, h);
+
+  const radGrad = frostCtx.createRadialGradient(w * 0.5, h * 0.5, Math.min(w, h) * 0.34, w * 0.5, h * 0.5, Math.max(w, h) * 0.72);
+  radGrad.addColorStop(0, 'rgba(220, 240, 255, 0)');
+  radGrad.addColorStop(0.65, 'rgba(215, 238, 255, 0.08)');
+  radGrad.addColorStop(1, 'rgba(225, 245, 255, 0.36)');
+  frostCtx.fillStyle = radGrad;
+  frostCtx.fillRect(0, 0, w, h);
+
+  for (let i = 0; i < 650; i++) {
+    const edge = Math.floor(Math.random() * 4);
+    let x, y;
+    const depth = Math.pow(Math.random(), 2) * 140;
+    if (edge === 0) { x = Math.random() * w; y = depth; }
+    else if (edge === 1) { x = Math.random() * w; y = h - depth; }
+    else if (edge === 2) { x = depth; y = Math.random() * h; }
+    else { x = w - depth; y = Math.random() * h; }
+
+    frostCtx.beginPath();
+    frostCtx.arc(x, y, 2 + Math.random() * 6, 0, Math.PI * 2);
+    frostCtx.fillStyle = `rgba(235, 248, 255, ${(0.04 + Math.random() * 0.08).toFixed(3)})`;
+    frostCtx.fill();
+  }
+}
+
+function wipeFrostAt(x, y, radius) {
+  frostCtx.globalCompositeOperation = 'destination-out';
+  const g = frostCtx.createRadialGradient(x, y, radius * 0.2, x, y, radius);
+  g.addColorStop(0, 'rgba(0, 0, 0, 0.45)');
+  g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  frostCtx.fillStyle = g;
+  frostCtx.beginPath();
+  frostCtx.arc(x, y, radius, 0, Math.PI * 2);
+  frostCtx.fill();
+  frostCtx.globalCompositeOperation = 'source-over';
+}
+
+const ambientBgEl = document.getElementById('ambientBg');
+const stageEl = document.getElementById('stageEl');
+const coverBoxEl = document.getElementById('coverBox');
+const barFillEl = document.getElementById('barFill');
+const timerTxtEl = document.getElementById('timerTxt');
+const lyricsTrackEl = document.getElementById('lyricsTrack');
+
+const particles = Array.from({ length: 45 }, () => ({
+  x: Math.random() * window.innerWidth,
+  y: Math.random() * window.innerHeight,
+  r: 1.2 + Math.random() * 2.4,
+  vx: (Math.random() - 0.5) * 0.4,
+  vy: -0.25 - Math.random() * 0.65,
+  alpha: 0.25 + Math.random() * 0.55,
+  colorIdx: Math.floor(Math.random() * 3)
+}));
+
+const snowflakes = Array.from({ length: 95 }, () => ({
+  x: Math.random() * window.innerWidth,
+  y: Math.random() * window.innerHeight,
+  r: 1.3 + Math.random() * 2.7,
+  speedY: 0.55 + Math.random() * 1.1,
+  swayPhase: Math.random() * Math.PI * 2,
+  swaySpeed: 0.012 + Math.random() * 0.02,
+  alpha: 0.35 + Math.random() * 0.6
+}));
+
+const DRIFT_STEP = 6;
+let driftCols = Math.ceil(window.innerWidth / DRIFT_STEP) + 2;
+let snowDrift = new Float32Array(driftCols);
+let snowSplash = [];
+let snowballs = [];
+
+for (let i = 0; i < driftCols; i++) {
+  snowDrift[i] = 6 + Math.sin(i * 0.06) * 4 + Math.cos(i * 0.13) * 3;
+}
+
+function clearSnowAndFrost() {
+  const groundY = fxCanvas.height - 48;
+  for (let i = 0; i < driftCols; i++) {
+    if (snowDrift[i] > 2 && i % 3 === 0) {
+      snowSplash.push({
+        x: i * DRIFT_STEP,
+        y: groundY - snowDrift[i],
+        vx: (Math.random() - 0.5) * 5,
+        vy: -2.5 - Math.random() * 4.5,
+        r: 1.5 + Math.random() * 2.2,
+        alpha: 0.9
+      });
+    }
+    snowDrift[i] = 0;
+  }
+  initFrostLayer();
+}
+
+function spawnSnowball(x, y) {
+  for (let i = 0; i < 18; i++) {
+    const ang = (Math.PI * 2 * i) / 18 + Math.random() * 0.2;
+    const spd = 2.2 + Math.random() * 4.5;
+    snowballs.push({
+      x, y,
+      vx: Math.cos(ang) * spd,
+      vy: Math.sin(ang) * spd - 1.5,
+      r: 2.0 + Math.random() * 2.5,
+      alpha: 0.95
+    });
+  }
+}
+
+let shockwaves = [];
+let lastShockTime = 0;
+
+function resizeCanvases() {
+  specCanvas.width = window.innerWidth;
+  specCanvas.height = 48;
+  fxCanvas.width = window.innerWidth;
+  fxCanvas.height = window.innerHeight;
+  frostCanvas.width = window.innerWidth;
+  frostCanvas.height = window.innerHeight;
+  initFrostLayer();
+
+  const newCols = Math.ceil(window.innerWidth / DRIFT_STEP) + 2;
+  const newDrift = new Float32Array(newCols);
+  for (let i = 0; i < Math.min(driftCols, newCols); i++) newDrift[i] = snowDrift[i];
+  driftCols = newCols;
+  snowDrift = newDrift;
+}
+window.addEventListener('resize', resizeCanvases);
+resizeCanvases();
+
+function updateClock() {
+  if (isEcoPaused) return;
+  const now = new Date();
+  document.getElementById('clockBig').textContent = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  document.getElementById('dateBig').textContent = `${DAYS_UA[now.getDay()]}, ${now.getDate()} ${MONTHS_UA[now.getMonth()]}`;
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+setInterval(() => {
+  if (isPlaying && !isEcoPaused && currentSongArtist) {
+    statsData.seconds = (statsData.seconds || 0) + 1;
+    statsData.artists[currentSongArtist] = (statsData.artists[currentSongArtist] || 0) + 1;
+    if (statsData.seconds % 10 === 0) {
+      localStorage.setItem('spotify_daily_stats', JSON.stringify(statsData));
+      renderHistory();
+    }
+  }
+}, 1000);
+
+function formatTime(sec) {
+  sec = Math.max(0, Math.floor(sec));
+  return `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
+}
+
+function updatePaletteFromCover(imgEl) {
+  const canvas = document.getElementById('paletteCanvas');
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(imgEl, 0, 0, 32, 32);
+  const data = ctx.getImageData(0, 0, 32, 32).data;
+
+  const pickRgb = (x, y) => {
+    const i = (y * 32 + x) * 4;
+    let r = data[i], g = data[i+1], b = data[i+2];
+    const boost = Math.max(1, 165 / (Math.max(r, g, b) + 1));
+    return [Math.min(255, Math.round(r * boost)), Math.min(255, Math.round(g * boost)), Math.min(255, Math.round(b * boost))];
+  };
+
+  c1Rgb = pickRgb(6, 8);
+  c2Rgb = pickRgb(24, 14);
+  c3Rgb = pickRgb(14, 25);
+  c1Hex = `rgb(${c1Rgb[0]}, ${c1Rgb[1]}, ${c1Rgb[2]})`;
+  c2Hex = `rgb(${c2Rgb[0]}, ${c2Rgb[1]}, ${c2Rgb[2]})`;
+  document.body.style.setProperty('--c1', c1Hex);
+  document.body.style.setProperty('--c2', c2Hex);
+  document.body.style.setProperty('--c3', `rgb(${c3Rgb[0]}, ${c3Rgb[1]}, ${c3Rgb[2]})`);
+
+  fetch(`${API_BASE}/api/accent?r=${c1Rgb[0]}&g=${c1Rgb[1]}&b=${c1Rgb[2]}`).catch(() => {});
+}
+
+function countSyllables(word) {
+  const vowels = word.match(/[аеєиіїоуюяёыэaeiouy]/gi);
+  return Math.max(1, vowels ? vowels.length : Math.ceil(word.length / 3));
+}
+
+function parseKaraokeLRC(lrcText, totalDur) {
+  const lines = [];
+  const timeTagRegex = /\[(\d{2}):(\d{2})\.(\d{2,3})\]/g;
+  const wordRegex = /<(\d{2}):(\d{2})\.(\d{2,3})>([^<]*)/g;
+
+  for (const raw of lrcText.split(/\r?\n/)) {
+    const trimmed = raw.trim();
+    if (!trimmed) continue;
+    const tags = [...trimmed.matchAll(timeTagRegex)];
+    if (tags.length === 0) continue;
+    const content = trimmed.replace(timeTagRegex, '').trim();
+    if (!content) continue;
+
+    for (const tag of tags) {
+      const startT = parseInt(tag[1]) * 60 + parseInt(tag[2]) + parseInt(tag[3].padEnd(3, '0')) / 1000;
+      const wordMatches = [...content.matchAll(wordRegex)];
+      if (wordMatches.length > 0) {
+        const words = [];
+        for (const wm of wordMatches) {
+          const wt = parseInt(wm[1]) * 60 + parseInt(wm[2]) + parseInt(wm[3].padEnd(3, '0')) / 1000;
+          for (const tok of wm[4].trim().split(/\s+/)) {
+            if (tok) words.push({ time: wt, text: tok });
+          }
+        }
+        if (words.length > 0) lines.push({ time: startT, text: words.map(w => w.text).join(' '), words, hasWordTags: true });
+      } else {
+        const clean = content.replace(/<[^>]+>/g, '').trim();
+        if (clean) lines.push({ time: startT, text: clean, words: [], hasWordTags: false });
+      }
+    }
+  }
+
+  lines.sort((a, b) => a.time - b.time);
+
+  for (let i = 0; i < lines.length; i++) {
+    if (lines[i].hasWordTags) continue;
+    const startT = lines[i].time;
+    const nextT = (i + 1 < lines.length) ? lines[i + 1].time : (totalDur > startT ? totalDur : startT + 4.0);
+    const gap = Math.max(0.4, nextT - startT);
+    const tokens = lines[i].text.split(/\s+/);
+    const weights = tokens.map(tok => countSyllables(tok) + (/[,;:—–-]$/.test(tok) ? 0.4 : 0));
+    const totalWeight = weights.reduce((a, b) => a + b, 0);
+    const syllablesPerSec = totalWeight / gap;
+    const vocalDur = syllablesPerSec >= 3.8 ? gap * 0.94 : (syllablesPerSec <= 1.5 ? Math.min(gap * 0.72, totalWeight * 0.48) : Math.min(gap * 0.85, totalWeight * 0.34));
+
+    let curT = startT;
+    lines[i].words = tokens.map((tok, idx) => {
+      const wObj = { time: curT, text: tok };
+      curT += vocalDur * (weights[idx] / totalWeight);
+      return wObj;
+    });
+  }
+  return lines;
+}
+
+async function fetchBestLyrics(title, artist, dur) {
+  const trackEl = document.getElementById('lyricsTrack');
+  trackEl.style.transform = 'translate3d(0, -50%, 0)';
+  trackEl.innerHTML = `<div class="lyric-row active"><span class="word current">${esc(title)}</span></div>`;
+  parsedLines = [];
+  lastActiveLine = -1;
+  lastActiveWord = -1;
+
+  const fallbackPlain = (plainText) => {
+    const rawLines = plainText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    if (rawLines.length === 0) return false;
+    const totalDur = dur > 10 ? dur : rawLines.length * 3.5;
+    const step = totalDur / rawLines.length;
+    parsedLines = rawLines.map((line, i) => {
+      const startT = i * step;
+      const tokens = line.split(/\s+/);
+      const wStep = (step * 0.85) / Math.max(1, tokens.length);
+      return {
+        time: startT,
+        text: line,
+        words: tokens.map((tok, wi) => ({ time: startT + wi * wStep, text: tok })),
+        hasWordTags: false
+      };
+    });
+    renderAllLines();
+    return true;
+  };
+
+  try {
+    const res = await fetch(`${API_BASE}/api/lyrics?title=${encodeURIComponent(title)}&artist=${encodeURIComponent(artist)}&duration=${dur}`);
+    if (res.ok) {
+      const data = await res.json();
+      if (data.synced) {
+        parsedLines = parseKaraokeLRC(data.synced, dur);
+        renderAllLines();
+        return;
+      }
+      if (data.plain && fallbackPlain(data.plain)) return;
+    }
+  } catch (e) {}
+
+  trackEl.innerHTML = `
+    <div class="lyric-row active"><span class="word current">${esc(title)}</span></div>
+    <div class="lyric-row near">${esc(artist)}</div>
+  `;
+}
+
+function renderAllLines() {
+  const trackEl = document.getElementById('lyricsTrack');
+  trackEl.innerHTML = parsedLines.map((line, lIdx) => {
+    const wordsHtml = line.words.map((w, wIdx) => `<span class="word" id="w-${lIdx}-${wIdx}">${esc(w.text)}</span>`).join(' ');
+    return `<div class="lyric-row" id="line-${lIdx}">${wordsHtml}</div>`;
+  }).join('');
+}
+
+function centerActiveRow(lineIdx) {
+  const activeRowEl = document.getElementById(`line-${lineIdx}`);
+  if (!activeRowEl) return;
+  requestAnimationFrame(() => {
+    const centerOffset = activeRowEl.offsetTop + activeRowEl.offsetHeight / 2;
+    lyricsTrackEl.style.transform = `translate3d(0, ${-centerOffset}px, 0)`;
+  });
+}
+
+async function pollSpotify() {
+  if (isPolling) return;
+  isPolling = true;
+  try {
+    const res = await fetch(`${API_BASE}/api/now`);
+    const data = await res.json();
+
+    if (data.reset_offset) {
+      lyricsOffset = 0.0;
+      localStorage.setItem('spotify_lyrics_offset', '0.0');
+      document.getElementById('offsetVal').textContent = '+0.00с';
+    }
+
+    if (typeof data.cpu === 'number') document.getElementById('cpuBadge').textContent = `CPU ${data.cpu}%`;
+    if (data.weather) document.getElementById('weatherBadge').textContent = data.weather;
+
+    const pomoEl = document.getElementById('pomoBadge');
+    if (data.pomodoro) {
+      pomoEl.style.display = 'inline-block';
+      pomoEl.textContent = data.pomodoro;
+    } else {
+      pomoEl.style.display = 'none';
+    }
+
+    document.body.classList.toggle('night-mode', Boolean(data.night));
+
+    if (typeof data.snow === 'boolean') {
+      snowEnabled = data.snow;
+      document.getElementById('clearSnowBtn').style.display = snowEnabled ? 'inline-block' : 'none';
+    }
+    if (typeof data.frost === 'boolean') frostEnabled = data.frost;
+    if (typeof data.particles === 'boolean') particlesEnabled = data.particles;
+    if (typeof data.ring === 'boolean') ringEnabled = data.ring;
+    nativeClicks = data.native_clicks !== false;
+    if (nativeClicks) mouseDown = Boolean(data.mouse_down);
+    document.getElementById('likeBtn').style.display = data.can_like === false ? 'none' : '';
+
+    if (Array.isArray(data.click_burst) && data.click_burst[2] !== lastBurstStamp) {
+      lastBurstStamp = data.click_burst[2];
+      spawnSnowball(data.click_burst[0] * fxCanvas.width, data.click_burst[1] * fxCanvas.height);
+    }
+
+    if (data.tap_sync && !tapSyncActive) {
+      tapSyncActive = true;
+      tapIndex = 0;
+      tapRecordedLines = [];
+      document.body.classList.add('tapsync-active');
+      document.getElementById('tapProgress').textContent = `0 / ${parsedLines.length}`;
+    } else if (!data.tap_sync && tapSyncActive) {
+      tapSyncActive = false;
+      document.body.classList.remove('tapsync-active');
+    }
+
+    if (data.paused) {
+      if (!isEcoPaused) {
+        isEcoPaused = true;
+        document.body.classList.add('eco-paused');
+      }
+      return;
+    } else if (isEcoPaused) {
+      isEcoPaused = false;
+      document.body.classList.remove('eco-paused');
+      lastSyncTime = performance.now();
+      updateClock();
+      requestAnimationFrame(animationLoop);
+    }
+
+    targetBass = data.bass || 0;
+    targetKick = data.kick || 0;
+    if (Array.isArray(data.spectrum) && data.spectrum.length === 32) targetSpectrum = data.spectrum;
+    if (Array.isArray(data.cursor) && data.cursor.length === 2) targetCursor = data.cursor;
+
+    const nowPerf = performance.now();
+
+    if (!data.active || !data.title) {
+      document.body.classList.add('idle-mode');
+      document.body.classList.remove('is-playing');
+      isPlaying = false;
+      return;
+    }
+
+    document.body.classList.toggle('is-playing', Boolean(data.playing));
+
+    if (data.playing) {
+      document.body.classList.remove('idle-mode');
+      pauseStartedAt = nowPerf;
+    } else if (nowPerf - pauseStartedAt > 25000) {
+      document.body.classList.add('idle-mode');
+    } else {
+      document.body.classList.remove('idle-mode');
+    }
+
+    document.getElementById('playPauseBtn').textContent = data.playing ? '⏸' : '▶';
+
+    const key = `${data.artist} - ${data.title}`;
+    if (key !== currentTrackKey) {
+      currentTrackKey = key;
+      currentSongTitle = data.title;
+      currentSongArtist = data.artist;
+      rawPosition = data.position;
+      lastSyncTime = nowPerf;
+      isPlaying = data.playing;
+      duration = data.duration;
+
+      addTrackToHistory(data.title, data.artist);
+
+      document.getElementById('songTitle').textContent = data.title;
+      document.getElementById('songArtist').textContent = data.artist;
+      document.getElementById('marqueeBg').textContent = `${data.title.toUpperCase()} • ${data.artist.toUpperCase()} • `.repeat(4);
+
+      if (data.cover) {
+        const img = document.getElementById('coverImg');
+        img.onload = () => updatePaletteFromCover(img);
+        img.src = data.cover;
+      }
+      fetchBestLyrics(data.title, data.artist, duration);
+      return;
+    }
+
+    const predictedPos = rawPosition + (isPlaying ? (nowPerf - lastSyncTime) / 1000 : 0);
+    if (Math.abs(data.position - predictedPos) > 0.35 || data.playing !== isPlaying) {
+      rawPosition = data.position;
+      lastSyncTime = nowPerf;
+    }
+    isPlaying = data.playing;
+    duration = data.duration;
+  } catch (e) {
+  } finally {
+    isPolling = false;
+  }
+}
+
+function drawFxLayer(now) {
+  const w = fxCanvas.width, h = fxCanvas.height;
+  fxCtx.clearRect(0, 0, w, h);
+
+  const cursorX = currentCursor[0] * w;
+  const cursorY = currentCursor[1] * h;
+  const cursorVelX = cursorX - prevCursorX;
+  prevCursorX = cursorX;
+  const palette = [c1Rgb, c2Rgb, c3Rgb];
+
+  if (frostEnabled) {
+    if (Math.abs(cursorVelX) > 0.5 || mouseDown) {
+      wipeFrostAt(cursorX, cursorY, mouseDown ? 95 : 65);
+    }
+    fxCtx.drawImage(frostCanvas, 0, 0);
+  }
+
+  if (snowEnabled) {
+    const groundY = h - 48;
+    const bassWind = currentKick * 1.5;
+
+    for (const s of snowflakes) {
+      s.swayPhase += s.swaySpeed;
+      s.y += s.speedY * (1 + currentBass * 0.5);
+      s.x += Math.sin(s.swayPhase) * 0.65 + bassWind;
+
+      const dx = s.x - cursorX, dy = s.y - cursorY;
+      const distSq = dx * dx + dy * dy;
+      if (distSq < 18000 && distSq > 1) {
+        const dist = Math.sqrt(distSq);
+        const force = (1 - dist / 134) * (mouseDown ? -2.8 : 2.0);
+        s.x += (dx / dist) * force;
+        s.y += (dy / dist) * force;
+      }
+
+      if (s.x > w + 10) s.x = -10;
+      if (s.x < -10) s.x = w + 10;
+
+      const col = Math.max(0, Math.min(driftCols - 1, Math.floor(s.x / DRIFT_STEP)));
+      const surfaceY = groundY - snowDrift[col];
+
+      if (s.y >= surfaceY) {
+        if (snowDrift[col] < 72) {
+          snowDrift[col] = Math.min(72, snowDrift[col] + s.r * 0.55);
+          if (col > 0) snowDrift[col - 1] = Math.min(72, snowDrift[col - 1] + s.r * 0.25);
+          if (col < driftCols - 1) snowDrift[col + 1] = Math.min(72, snowDrift[col + 1] + s.r * 0.25);
+        }
+        s.y = -10;
+        s.x = Math.random() * w;
+      }
+
+      fxCtx.beginPath();
+      fxCtx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      fxCtx.fillStyle = `rgba(242, 248, 255, ${s.alpha.toFixed(2)})`;
+      fxCtx.fill();
+    }
+
+    const brushRadius = mouseDown ? 78 : 48;
+    const brushCols = Math.ceil(brushRadius / DRIFT_STEP);
+    const centerCol = Math.floor(cursorX / DRIFT_STEP);
+
+    for (let offset = -brushCols; offset <= brushCols; offset++) {
+      const c = centerCol + offset;
+      if (c < 0 || c >= driftCols) continue;
+      const colX = c * DRIFT_STEP;
+      const topY = groundY - snowDrift[c];
+
+      if (snowDrift[c] > 0.5 && cursorY >= topY - 26 && cursorY <= groundY + 15) {
+        const distRatio = 1 - Math.abs(offset) / (brushCols + 1);
+        const digAmount = (mouseDown ? 7.5 : 3.8) * distRatio;
+        const removed = Math.min(snowDrift[c], digAmount);
+        snowDrift[c] -= removed;
+
+        const pushDir = cursorVelX >= 0 ? 1 : -1;
+        const targetCol = c + pushDir * (brushCols + 1);
+        if (targetCol >= 0 && targetCol < driftCols && snowDrift[targetCol] < 78) {
+          snowDrift[targetCol] += removed * 0.35;
+        }
+
+        if (removed > 0.8 && snowSplash.length < 140 && Math.random() < 0.45) {
+          snowSplash.push({
+            x: colX,
+            y: topY,
+            vx: pushDir * (1.2 + Math.random() * 2.8) + (Math.random() - 0.5) * 1.5,
+            vy: -1.4 - Math.random() * 2.6,
+            r: 1.2 + Math.random() * 1.8,
+            alpha: 0.85
+          });
+        }
+      }
+    }
+
+    for (let i = 1; i < driftCols - 1; i++) {
+      const avg = (snowDrift[i - 1] + snowDrift[i] * 2 + snowDrift[i + 1]) * 0.25;
+      snowDrift[i] += (avg - snowDrift[i]) * 0.08;
+    }
+
+    fxCtx.beginPath();
+    fxCtx.moveTo(0, groundY);
+    for (let i = 0; i < driftCols; i++) fxCtx.lineTo(i * DRIFT_STEP, groundY - snowDrift[i]);
+    fxCtx.lineTo(w, groundY);
+    fxCtx.closePath();
+
+    const snowGrad = fxCtx.createLinearGradient(0, groundY - 60, 0, groundY);
+    snowGrad.addColorStop(0, "rgba(255, 255, 255, 0.92)");
+    snowGrad.addColorStop(1, "rgba(210, 228, 250, 0.78)");
+    fxCtx.fillStyle = snowGrad;
+    fxCtx.fill();
+
+    fxCtx.strokeStyle = `rgba(${c1Rgb[0]}, ${c1Rgb[1]}, ${c1Rgb[2]}, 0.45)`;
+    fxCtx.lineWidth = 1.5;
+    fxCtx.stroke();
+
+    for (let i = snowSplash.length - 1; i >= 0; i--) {
+      const sp = snowSplash[i];
+      sp.x += sp.vx; sp.y += sp.vy; sp.vy += 0.14; sp.alpha -= 0.025;
+      if (sp.alpha <= 0 || sp.y > groundY) { snowSplash.splice(i, 1); continue; }
+      fxCtx.beginPath();
+      fxCtx.arc(sp.x, sp.y, sp.r, 0, Math.PI * 2);
+      fxCtx.fillStyle = `rgba(255, 255, 255, ${sp.alpha.toFixed(2)})`;
+      fxCtx.fill();
+    }
+  }
+
+  for (let i = snowballs.length - 1; i >= 0; i--) {
+    const sb = snowballs[i];
+    sb.x += sb.vx; sb.y += sb.vy; sb.vy += 0.16; sb.alpha -= 0.022;
+    if (sb.alpha <= 0) { snowballs.splice(i, 1); continue; }
+    fxCtx.beginPath();
+    fxCtx.arc(sb.x, sb.y, sb.r, 0, Math.PI * 2);
+    fxCtx.fillStyle = `rgba(255, 255, 255, ${sb.alpha.toFixed(2)})`;
+    fxCtx.fill();
+  }
+
+  if (particlesEnabled) {
+    const speedBoost = 1 + currentBass * 3.8 + currentKick * 5.8;
+    for (const p of particles) {
+      p.x += p.vx * speedBoost;
+      p.y += p.vy * speedBoost;
+
+      const dx = p.x - cursorX, dy = p.y - cursorY;
+      const distSq = dx * dx + dy * dy;
+      if (distSq < 28000 && distSq > 1) {
+        const dist = Math.sqrt(distSq);
+        const force = (1 - dist / 167) * (mouseDown ? -5.0 : 3.2);
+        p.x += (dx / dist) * force;
+        p.y += (dy / dist) * force;
+      }
+
+      if (p.y < -10) { p.y = h + 10; p.x = Math.random() * w; }
+      if (p.x < -10) p.x = w + 10;
+      if (p.x > w + 10) p.x = -10;
+
+      const [r, g, b] = palette[p.colorIdx];
+      fxCtx.beginPath();
+      fxCtx.arc(p.x, p.y, p.r * (1 + currentKick * 0.65), 0, Math.PI * 2);
+      fxCtx.fillStyle = `rgba(${r}, ${g}, ${b}, ${Math.min(0.95, p.alpha * (0.45 + currentBass * 0.7)).toFixed(2)})`;
+      fxCtx.fill();
+    }
+  }
+
+  if (ringEnabled && isPlaying) {
+    if (currentKick > 0.55 && now - lastShockTime > 220) {
+      lastShockTime = now;
+      shockwaves.push({ radius: Math.min(w, h) * 0.14, alpha: 0.35 * currentKick, speed: 4.2 + currentKick * 3.5 });
+    }
+    const cx = w * 0.5, cy = h * 0.46;
+    for (let i = shockwaves.length - 1; i >= 0; i--) {
+      const sw = shockwaves[i];
+      sw.radius += sw.speed; sw.alpha *= 0.945;
+      if (sw.alpha < 0.01) { shockwaves.splice(i, 1); continue; }
+      fxCtx.beginPath();
+      fxCtx.arc(cx, cy, sw.radius, 0, Math.PI * 2);
+      fxCtx.strokeStyle = `rgba(${c1Rgb[0]}, ${c1Rgb[1]}, ${c1Rgb[2]}, ${sw.alpha.toFixed(3)})`;
+      fxCtx.lineWidth = 2.5;
+      fxCtx.stroke();
+    }
+  }
+}
+
+function drawSpectrum() {
+  const w = specCanvas.width, h = specCanvas.height;
+  specCtx.clearRect(0, 0, w, h);
+
+  const half = 32;
+  for (let i = 0; i < half; i++) currentSpectrum[i] += (targetSpectrum[i] - currentSpectrum[i]) * 0.4;
+
+  const grad = specCtx.createLinearGradient(0, 0, w, 0);
+  grad.addColorStop(0, "transparent");
+  grad.addColorStop(0.2, c1Hex);
+  grad.addColorStop(0.5, "#ffffff");
+  grad.addColorStop(0.8, c2Hex);
+  grad.addColorStop(1, "transparent");
+
+  if (specMode === 0) {
+    const pts = [];
+    const totalPts = half * 2;
+    for (let i = 0; i < half; i++) pts.push({ x: (i / (totalPts - 1)) * w, y: h - Math.max(2, currentSpectrum[half - 1 - i] * (h - 6)) });
+    for (let i = 0; i < half; i++) pts.push({ x: ((half + i) / (totalPts - 1)) * w, y: h - Math.max(2, currentSpectrum[i] * (h - 6)) });
+
+    specCtx.beginPath();
+    specCtx.moveTo(0, h);
+    specCtx.lineTo(pts[0].x, pts[0].y);
+    for (let i = 0; i < pts.length - 1; i++) {
+      specCtx.quadraticCurveTo(pts[i].x, pts[i].y, (pts[i].x + pts[i + 1].x) / 2, (pts[i].y + pts[i + 1].y) / 2);
+    }
+    specCtx.lineTo(w, h);
+    specCtx.closePath();
+    specCtx.globalAlpha = 0.25; specCtx.fillStyle = grad; specCtx.fill();
+    specCtx.globalAlpha = 0.9; specCtx.strokeStyle = grad; specCtx.lineWidth = 2.5; specCtx.stroke();
+    specCtx.globalAlpha = 1.0;
+  } else if (specMode === 1) {
+    specCtx.fillStyle = grad;
+    const barW = w / 64;
+    for (let i = 0; i < half; i++) {
+      const barH = Math.max(2, currentSpectrum[i] * (h - 4));
+      specCtx.fillRect((half + i) * barW + 1, h - barH, Math.max(2, barW - 3), barH);
+      specCtx.fillRect((half - 1 - i) * barW + 1, h - barH, Math.max(2, barW - 3), barH);
+    }
+  } else {
+    specCtx.fillStyle = grad;
+    const barW = w / 64, midY = h * 0.55;
+    for (let i = 0; i < half; i++) {
+      const barH = Math.max(2, currentSpectrum[i] * (h * 0.85));
+      specCtx.fillRect((half + i) * barW + 1, midY - barH * 0.5, Math.max(2, barW - 3), barH);
+      specCtx.fillRect((half - 1 - i) * barW + 1, midY - barH * 0.5, Math.max(2, barW - 3), barH);
+    }
+  }
+}
+
+function animationLoop(now) {
+  if (isEcoPaused) return;
+  requestAnimationFrame(animationLoop);
+
+  if (now - lastFrameTime < FRAME_INTERVAL * 0.9) return;
+  lastFrameTime = now;
+
+  currentCursor[0] += (targetCursor[0] - currentCursor[0]) * 0.12;
+  currentCursor[1] += (targetCursor[1] - currentCursor[1]) * 0.12;
+  const px = ((currentCursor[0] - 0.5) * -20).toFixed(1);
+  const py = ((currentCursor[1] - 0.5) * -12).toFixed(1);
+
+  currentBass += (targetBass - currentBass) * 0.42;
+  currentKick += (targetKick - currentKick) * 0.55;
+
+  ambientBgEl.style.transform = `translate3d(${(-px * 1.4).toFixed(1)}px, ${(-py * 1.4).toFixed(1)}px, 0) scale(${(1 + currentKick * 0.05).toFixed(3)})`;
+  stageEl.style.transform = `translate3d(${px}px, ${py}px, 0) scale(${(1 + currentKick * 0.022).toFixed(3)})`;
+
+  if (themeIdx !== 1) {
+    coverBoxEl.style.transform = `scale(${(1 + currentBass * 0.08 + currentKick * 0.14).toFixed(3)}) rotate(${(currentKick * -1.8).toFixed(2)}deg) translateZ(0)`;
+  }
+
+  if (now - lastFxTime >= FX_INTERVAL) {
+    lastFxTime = now;
+    drawFxLayer(now);
+    drawSpectrum();
+  }
+
+  const elapsed = isPlaying ? (now - lastSyncTime) / 1000 : 0;
+  const curPos = duration > 0 ? Math.min(duration, rawPosition + elapsed) : (rawPosition + elapsed);
+
+  if (duration > 0) {
+    barFillEl.style.transform = `scaleX(${Math.max(0, Math.min(1, curPos / duration))})`;
+    const secInt = Math.floor(curPos);
+    if (secInt !== lastTimerSec) {
+      lastTimerSec = secInt;
+      timerTxtEl.textContent = `${formatTime(curPos)} / ${formatTime(duration)}` + (isPlaying ? '' : ' • Пауза');
+    }
+  }
+
+  if (parsedLines.length > 0 && !tapSyncActive) {
+    const syncedPos = curPos + lyricsOffset;
+    let activeLine = 0;
+    for (let i = 0; i < parsedLines.length; i++) {
+      if (syncedPos >= parsedLines[i].time) activeLine = i;
+      else break;
+    }
+
+    let activeWord = 0;
+    const words = parsedLines[activeLine].words;
+    for (let w = 0; w < words.length; w++) {
+      if (syncedPos >= words[w].time) activeWord = w;
+      else break;
+    }
+
+    if (activeLine !== lastActiveLine) {
+      const prevLine = lastActiveLine;
+      lastActiveLine = activeLine;
+
+      for (let idx = Math.max(0, prevLine - 2); idx <= Math.min(parsedLines.length - 1, prevLine + 2); idx++) {
+        const rowEl = document.getElementById(`line-${idx}`);
+        if (rowEl) rowEl.classList.remove('active', 'near');
+      }
+      for (let idx = Math.max(0, activeLine - 1); idx <= Math.min(parsedLines.length - 1, activeLine + 1); idx++) {
+        const rowEl = document.getElementById(`line-${idx}`);
+        if (rowEl) {
+          rowEl.classList.toggle('active', idx === activeLine);
+          rowEl.classList.toggle('near', Math.abs(idx - activeLine) === 1);
+        }
+      }
+      centerActiveRow(activeLine);
+    }
+
+    if (activeWord !== lastActiveWord) {
+      lastActiveWord = activeWord;
+      for (let wIdx = 0; wIdx < words.length; wIdx++) {
+        const wEl = document.getElementById(`w-${activeLine}-${wIdx}`);
+        if (!wEl) continue;
+        wEl.classList.toggle('current', wIdx === activeWord);
+        wEl.classList.toggle('sung', wIdx < activeWord);
+      }
+    }
+  }
+}
+
+// Де ОС не дає глобального стану миші (Linux), кліки ловить сама сторінка
+window.addEventListener('mousedown', (e) => {
+  if (nativeClicks || e.button !== 0) return;
+  mouseDown = true;
+  if (!e.target.closest('button, input, .mode-btn, .todo-widget, .bar-bg, .history-popover')) spawnSnowball(e.clientX, e.clientY);
+});
+window.addEventListener('mouseup', () => { if (!nativeClicks) mouseDown = false; });
+
+setInterval(pollSpotify, 300);
+pollSpotify();
+requestAnimationFrame(animationLoop);
+window.wallpaperReady = true;
+</script>
+</body>
+</html>

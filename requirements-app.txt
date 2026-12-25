@@ -1,0 +1,19 @@
+PySide6-Essentials==6.12.1
+PySide6-Addons==6.12.1
+PySide6-WebEngine==6.12.1.140
+aiohttp>=3.10
+certifi
+numpy>=1.26
+soundcard>=0.4.4
+psutil>=6
+dbus-fast>=2.24; sys_platform == "linux"
+python-xlib>=0.33; sys_platform == "linux"
+pywin32>=306; sys_platform == "win32"
+winrt-runtime>=3; sys_platform == "win32"
+winrt-Windows.Foundation>=3; sys_platform == "win32"
+winrt-Windows.Foundation.Collections>=3; sys_platform == "win32"
+winrt-Windows.Media>=3; sys_platform == "win32"
+winrt-Windows.Media.Control>=3; sys_platform == "win32"
+winrt-Windows.Storage.Streams>=3; sys_platform == "win32"
+pyobjc-framework-Cocoa>=10; sys_platform == "darwin"
+pyobjc-framework-Quartz>=10; sys_platform == "darwin"

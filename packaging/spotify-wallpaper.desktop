@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Spotify Wallpaper
+Comment=Живі шпалери з текстом пісень зі Spotify
+Exec=SpotifyWallpaper
+Icon=spotify-wallpaper
+Categories=AudioVideo;Audio;
+Terminal=false
