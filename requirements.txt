@@ -1,0 +1,10 @@
+pywebview
+pywin32
+aiohttp
+requests
+pystray
+pillow
+soundcard
+numpy
+winrt-Windows.Media.Control
+winrt-Windows.Storage.Streams
