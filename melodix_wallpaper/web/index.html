@@ -662,7 +662,7 @@ const EN = {
   "🧹 СНІГ": "🧹 SNOW", "Почистити сніг та іній": "Clear snow and frost", "Змінити шрифт караоке": "Change karaoke font",
   "Змінити тему шпалер": "Change theme", "Змінити стиль візуалізатора": "Change visualizer style",
   "ХВИЛЯ": "WAVE", "СМУЖКИ": "BARS", "ІМПУЛЬС": "PULSE", "Сьогодні": "Today", "Топ": "Top", "хв": "min", "с": "s",
-  "Поки що порожньо": "Nothing here yet", "Пауза": "Paused"
+  "Поки що порожньо": "Nothing here yet", "Пауза": "Paused", "Без слів": "Instrumental"
 };
 const T = (s) => LANG === 'en' ? (EN[s] ?? s) : s;
 if (LANG === 'en') {
@@ -1147,7 +1147,7 @@ function countSyllables(word) {
 
 function parseKaraokeLRC(lrcText, totalDur) {
   const lines = [];
-  const timeTagRegex = /\[(\d{2}):(\d{2})\.(\d{2,3})\]/g;
+  const timeTagRegex = /\[(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?\]/g;
   const wordRegex = /<(\d{2}):(\d{2})\.(\d{2,3})>([^<]*)/g;
 
   for (const raw of lrcText.split(/\r?\n/)) {
@@ -1159,7 +1159,7 @@ function parseKaraokeLRC(lrcText, totalDur) {
     if (!content) continue;
 
     for (const tag of tags) {
-      const startT = parseInt(tag[1]) * 60 + parseInt(tag[2]) + parseInt(tag[3].padEnd(3, '0')) / 1000;
+      const startT = parseInt(tag[1]) * 60 + parseInt(tag[2]) + parseInt((tag[3] || '0').padEnd(3, '0')) / 1000;
       const wordMatches = [...content.matchAll(wordRegex)];
       if (wordMatches.length > 0) {
         const words = [];
@@ -1200,7 +1200,12 @@ function parseKaraokeLRC(lrcText, totalDur) {
   return lines;
 }
 
-async function fetchBestLyrics(title, artist, dur) {
+let lyricsRequest = 0;
+let lyricsRev = 0;
+let lyricsRetryTimer = 0;
+async function fetchBestLyrics(title, artist, dur, attempt = 0) {
+  clearTimeout(lyricsRetryTimer);
+  const request = ++lyricsRequest;
   const trackEl = document.getElementById('lyricsTrack');
   trackEl.style.transform = 'translate3d(0, -50%, 0)';
   trackEl.innerHTML = `<div class="lyric-row active"><span class="word current">${esc(title)}</span></div>`;
@@ -1208,13 +1213,21 @@ async function fetchBestLyrics(title, artist, dur) {
   lastActiveLine = -1;
   lastActiveWord = -1;
 
+  let subtitle = artist;
+
   const fallbackPlain = (plainText) => {
     const rawLines = plainText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
     if (rawLines.length === 0) return false;
     const totalDur = dur > 10 ? dur : rawLines.length * 3.5;
-    const step = totalDur / rawLines.length;
+    // Без таймінгу лише прикидаємо: вступ і кінцівка зазвичай без слів, довші рядки співають довше
+    const intro = Math.min(15, totalDur * 0.07);
+    const weights = rawLines.map(l => 3 + l.split(/\s+/).reduce((sum, w) => sum + countSyllables(w), 0));
+    const perWeight = (totalDur - intro * 1.7) / weights.reduce((a, b) => a + b, 0);
+    let nextStart = intro;
     parsedLines = rawLines.map((line, i) => {
-      const startT = i * step;
+      const startT = nextStart;
+      const step = weights[i] * perWeight;
+      nextStart += step;
       const tokens = line.split(/\s+/);
       const wStep = (step * 0.85) / Math.max(1, tokens.length);
       return {
@@ -1232,6 +1245,11 @@ async function fetchBestLyrics(title, artist, dur) {
     const res = await fetch(`${API_BASE}/api/lyrics?title=${encodeURIComponent(title)}&artist=${encodeURIComponent(artist)}&duration=${dur}`);
     if (res.ok) {
       const data = await res.json();
+      if (request !== lyricsRequest) return; // поки шукали, увімкнули іншу пісню
+      if (data.retry && attempt < 5) {
+        lyricsRetryTimer = setTimeout(() => fetchBestLyrics(title, artist, dur, attempt + 1), 15000 * (attempt + 1));
+      }
+      if (data.instrumental) subtitle = `♪ ${T('Без слів')} ♪`;
       if (data.synced) {
         parsedLines = parseKaraokeLRC(data.synced, dur);
         renderAllLines();
@@ -1240,10 +1258,11 @@ async function fetchBestLyrics(title, artist, dur) {
       if (data.plain && fallbackPlain(data.plain)) return;
     }
   } catch (e) {}
+  if (request !== lyricsRequest) return;
 
   trackEl.innerHTML = `
     <div class="lyric-row active"><span class="word current">${esc(title)}</span></div>
-    <div class="lyric-row near">${esc(artist)}</div>
+    <div class="lyric-row near">${esc(subtitle)}</div>
   `;
 }
 
@@ -1370,6 +1389,7 @@ async function pollSpotify() {
 
     const key = `${data.artist} - ${data.title}`;
     if (key !== currentTrackKey) {
+      lyricsRev = data.lyrics_rev;
       currentTrackKey = key;
       currentSongTitle = data.title;
       currentSongArtist = data.artist;
@@ -1391,6 +1411,11 @@ async function pollSpotify() {
       }
       fetchBestLyrics(data.title, data.artist, duration);
       return;
+    }
+
+    if (data.lyrics_rev !== lyricsRev) {
+      lyricsRev = data.lyrics_rev;
+      fetchBestLyrics(data.title, data.artist, data.duration);
     }
 
     const predictedPos = rawPosition + (isPlaying ? (nowPerf - lastSyncTime) / 1000 : 0);

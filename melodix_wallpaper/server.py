@@ -7,7 +7,7 @@ import time
 
 from aiohttp import web
 
-from . import online
+from . import lyrics, online
 from .i18n import tr
 from .state import NUM_BARS, SETTINGS, STATE, WEB_DIR, current_season, is_paused, log, save_settings
 
@@ -28,6 +28,7 @@ class Server:
         self.cover = ("", "")  # (ключ, data URI)
         self.weather_wake = None
         self.media_error = ""
+        self.track = None  # (назва, виконавець) поточної пісні
 
     @property
     def origin(self):
@@ -109,6 +110,7 @@ class Server:
             self.cover = (key if cover else "", cover)
         info["cover"] = self.cover[1]
         info["active"] = bool(info["title"])
+        self.track = (info["title"], info["artist"]) if info["title"] else None
         return info
 
     async def _load_cover(self, art):
@@ -153,6 +155,7 @@ class Server:
             "particles": SETTINGS["particles_enabled"],
             "ring": SETTINGS["ring_enabled"],
             "tap_sync": STATE["tap_sync_mode"],
+            "lyrics_rev": STATE["lyrics_rev"],
             "reset_offset": reset,
         }
         if not paused:
@@ -173,7 +176,7 @@ class Server:
         except ValueError:
             duration = 0.0
         q = request.query
-        return web.json_response(await online.find_lyrics(self.http, q.get("title", ""), q.get("artist", ""), duration))
+        return web.json_response(await lyrics.find(self.http, q.get("title", ""), q.get("artist", ""), duration))
 
     async def control(self, action, pos=0.0):
         try:
@@ -217,7 +220,7 @@ class Server:
         title, lrc = data.get("title", ""), data.get("lrc", "")
         if not title or not lrc:
             return web.json_response({"ok": False})
-        online.custom_lrc_path(title, data.get("artist", "")).write_text(lrc, encoding="utf-8")
+        lyrics.save_custom(title, data.get("artist", ""), lrc)
         STATE["tap_sync_mode"] = False
         return web.json_response({"ok": True})
 

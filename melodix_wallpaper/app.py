@@ -20,7 +20,7 @@ from . import __version__, online, platforms
 from .audio import monitor_audio
 from .i18n import language, tr
 from .server import Server
-from .settings_window import SettingsWindow
+from .settings_window import LyricsWindow, SettingsWindow
 from .state import APP_NAME, DATA_DIR, SETTINGS, STATE, load_settings, log
 
 TITLE = "Melodix Wallpaper"
@@ -98,6 +98,7 @@ class App:
         self.profile.setCachePath(str(DATA_DIR / "cache"))
 
         self.settings_window = None
+        self.lyrics_window = None
         self.update_url = ""
         self.update_version = ""
         self.update_future = None
@@ -174,6 +175,7 @@ class App:
         toggle(tr("Пауза анімації"), "manual_pause")
         toggle(tr("Pomodoro таймер (25 / 5 хв)"), "pomodoro_active", self._start_pomodoro)
         toggle(tr("Редактор таймінгу тексту (Пробіл)"), "tap_sync_mode")
+        action(tr("Свій текст пісні…"), self.open_lyrics)
         action(tr("Скинути зсув тексту (0.00с)"), lambda: STATE.update(reset_offset_flag=True))
         menu.addSeparator()
         action(tr("Налаштування…"), self.open_settings)
@@ -195,6 +197,18 @@ class App:
         self.settings_window.show()
         self.settings_window.raise_()
         self.settings_window.activateWindow()
+
+    def open_lyrics(self):
+        if not self.server.track:
+            self.tray.showMessage(TITLE, tr("Спершу увімкніть пісню у Spotify."))
+            return
+        if self.lyrics_window:
+            self.lyrics_window.close()
+            self.lyrics_window.deleteLater()
+        self.lyrics_window = LyricsWindow(*self.server.track)
+        self.lyrics_window.show()
+        self.lyrics_window.raise_()
+        self.lyrics_window.activateWindow()
 
     def change_language(self):
         self._rebuild_menu()

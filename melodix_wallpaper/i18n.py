@@ -16,6 +16,15 @@ EN = {
     "Налаштування": "Settings",
     "Вихід": "Quit",
     "Закрити": "Close",
+    "Зберегти": "Save",
+    "Свій текст пісні…": "Custom lyrics…",
+    "Спершу увімкніть пісню у Spotify.": "Play a song on Spotify first.",
+    "Не вдалося зберегти: {}": "Could not save: {}",
+    "Шукати тексти в додаткових джерелах": "Search extra lyrics sources",
+    "Вставте текст пісні. Рядки з часом [01:23.45] підсвічуватимуться точно, звичайний текст "
+    "програма розподілить за тривалістю. Порожнє поле повертає автоматичний пошук.":
+        "Paste the lyrics. Lines with times like [01:23.45] are highlighted exactly; plain text is spread over the "
+        "song length. Leave the field empty to go back to automatic search.",
     "Вигляд": "Appearance",
     "Тема": "Theme",
     "Шрифт караоке": "Karaoke font",

@@ -53,6 +53,7 @@ SETTINGS = {
     "visualizer": 0,
     "language": "auto",
     "check_updates": True,
+    "extra_sources": True,
     "city": "Київ",
     "latitude": 50.4501,
     "longitude": 30.5234,
@@ -68,6 +69,7 @@ STATE = {
     "pomodoro_end": 0.0,
     "pomodoro_mode": "work",
     "tap_sync_mode": False,
+    "lyrics_rev": 0,  # зростає, коли сторінці треба перечитати текст
     "reset_offset_flag": False,
     "weather": "",
     "bass": 0.0,

@@ -3,10 +3,10 @@ from PySide6.QtCore import QUrl
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton,
-    QTabWidget, QVBoxLayout, QWidget,
+    QPlainTextEdit, QTabWidget, QVBoxLayout, QWidget,
 )
 
-from . import online
+from . import lyrics, online
 from .i18n import tr
 from .state import DATA_DIR, SETTINGS, STATE, log, save_settings
 
@@ -54,6 +54,7 @@ class SettingsWindow(QDialog):
         autostart.setChecked(app.platform.is_autostart())
         autostart.toggled.connect(self._set_autostart)
         form.addRow(autostart)
+        self._check(form, "Шукати тексти в додаткових джерелах", "extra_sources")
         self._check(form, "Повідомляти про нові версії", "check_updates")
         if app.platform.CAN_ACCENT:
             self._check(form, "Колір панелі Windows під обкладинку", "accent_sync")
@@ -135,3 +136,39 @@ class SettingsWindow(QDialog):
             self.app.platform.set_autostart(enabled)
         except OSError as e:
             self.note.setText(tr("Не вдалося змінити автозапуск: {}").format(e))
+
+
+class LyricsWindow(QDialog):
+    """Свій текст для поточної пісні: звичайний або LRC з таймінгом."""
+
+    def __init__(self, title, artist):
+        super().__init__()
+        self.track = (title, artist)
+        self.setWindowTitle(f"{artist} — {title}")
+        self.resize(560, 560)
+        layout = QVBoxLayout(self)
+        hint = QLabel(tr("Вставте текст пісні. Рядки з часом [01:23.45] підсвічуватимуться точно, звичайний текст "
+                         "програма розподілить за тривалістю. Порожнє поле повертає автоматичний пошук."))
+        hint.setWordWrap(True)
+        layout.addWidget(hint)
+        self.text = QPlainTextEdit(lyrics.read_custom(title, artist))
+        layout.addWidget(self.text)
+        self.note = QLabel()
+        self.note.setWordWrap(True)
+        layout.addWidget(self.note)
+        buttons = QDialogButtonBox()
+        save = buttons.addButton(tr("Зберегти"), QDialogButtonBox.ButtonRole.AcceptRole)
+        save.setDefault(True)
+        buttons.addButton(tr("Закрити"), QDialogButtonBox.ButtonRole.RejectRole)
+        buttons.accepted.connect(self._save)
+        buttons.rejected.connect(self.close)
+        layout.addWidget(buttons)
+
+    def _save(self):
+        try:
+            lyrics.save_custom(*self.track, self.text.toPlainText())
+        except OSError as e:
+            self.note.setText(tr("Не вдалося зберегти: {}").format(e))
+            return
+        STATE["lyrics_rev"] += 1
+        self.close()
