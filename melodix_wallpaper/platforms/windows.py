@@ -144,7 +144,7 @@ def mouse_pressed():
 
 def desktop_focused(window):
     fg = win32gui.GetForegroundWindow()
-    return bool(fg) and (fg == int(window.winId()) or win32gui.GetClassName(fg) in ("Progman", "WorkerW"))
+    return bool(fg) and (win32gui.GetClassName(fg) in ("Progman", "WorkerW"))
 
 
 def fullscreen_active():

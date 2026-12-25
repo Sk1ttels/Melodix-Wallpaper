@@ -9,10 +9,11 @@ from aiohttp import web
 
 from . import lyrics, online
 from .i18n import tr
-from .state import NUM_BARS, SETTINGS, STATE, WEB_DIR, current_season, is_paused, log, save_settings
+from .state import SETTINGS, STATE, WEB_DIR, current_season, is_paused, log, save_settings
 
 HOST = "127.0.0.1"
 LOOK = {"theme": 4, "font": 4, "visualizer": 3}  # скільки варіантів має кожен
+LIVE_INTERVAL = 1 / 40
 PORT = 8768  # сталий порт потрібен, щоб localStorage сторінки не губився
 
 
@@ -28,7 +29,8 @@ class Server:
         self.cover = ("", "")  # (ключ, data URI)
         self.weather_wake = None
         self.media_error = ""
-        self.track = None  # (назва, виконавець) поточної пісні
+        self.track = None  # (назва, виконавець, тривалість) поточної пісні
+        self.progress = (0.0, 0.0, False)  # (позиція, коли виміряна, чи грає)
 
     @property
     def origin(self):
@@ -61,7 +63,7 @@ class Server:
         app.router.add_get("/api/control", self._control)
         app.router.add_get("/api/accent", self._accent)
         app.router.add_post("/api/look", self._look)
-        app.router.add_post("/api/save_lrc", self._save_lrc)
+        app.router.add_get("/api/live", self._live)
         app.router.add_static("/fonts", WEB_DIR / "fonts")
         runner = web.AppRunner(app, access_log=None)
         await runner.setup()
@@ -91,6 +93,8 @@ class Server:
                 or request.headers.get("Sec-Fetch-Site", "same-origin") not in ("same-origin", "none"):
             raise web.HTTPForbidden()
         resp = await handler(request)
+        if resp.prepared:  # WebSocket уже завершився
+            return resp
         resp.headers["Cache-Control"] = "no-store"
         return resp
 
@@ -102,6 +106,7 @@ class Server:
         info = await asyncio.wait_for(self.media.get_info(), 4)
         if not info:
             return {"active": False, "playing": False}
+        self.progress = (info["position"], time.monotonic(), info["playing"])
         art = info.pop("art", None)
         key = f"{info['artist']} - {info['title']}|{art if isinstance(art, str) else bool(art)}"
         if key != self.cover[0]:
@@ -110,7 +115,7 @@ class Server:
             self.cover = (key if cover else "", cover)
         info["cover"] = self.cover[1]
         info["active"] = bool(info["title"])
-        self.track = (info["title"], info["artist"]) if info["title"] else None
+        self.track = (info["title"], info["artist"], info["duration"]) if info["title"] else None
         return info
 
     async def _load_cover(self, art):
@@ -130,21 +135,18 @@ class Server:
 
     async def _now(self, request):
         paused = is_paused()
-        burst, STATE["click_burst"] = STATE["click_burst"], None
+        tasks, STATE["new_tasks"] = STATE["new_tasks"], []
         reset, STATE["reset_offset_flag"] = STATE["reset_offset_flag"], False
         payload = {
             "paused": paused,
             "covered": STATE["covered"],
-            "fps": SETTINGS["fps"],
+            # Обмеження, вище за частоту екрана, лише додавало б роботи
+            "fps": SETTINGS["fps"] if SETTINGS["fps"] < STATE["refresh_rate"] - 1 else 0,
             "season": current_season(),
             "look": {k: SETTINGS[k] for k in LOOK},
-            "bass": 0.0 if paused else STATE["bass"],
-            "kick": 0.0 if paused else STATE["kick"],
-            "spectrum": [0.0] * NUM_BARS if paused else STATE["spectrum"],
-            "cursor": STATE["cursor"],
-            "mouse_down": STATE["mouse_down"],
-            "click_burst": burst,
-            "native_clicks": self.platform.NATIVE_CLICKS,
+            "new_tasks": tasks,
+            "insets": STATE["insets"],
+            "native_clicks": self.platform.NATIVE_CLICKS and not SETTINGS["windowed"],
             "can_like": self.platform.CAN_LIKE,
             "cpu": STATE["cpu_load"],
             "weather": STATE["weather"] or f"{tr(SETTINGS['city'])} • ...",
@@ -154,7 +156,6 @@ class Server:
             "frost": SETTINGS["frost_enabled"],
             "particles": SETTINGS["particles_enabled"],
             "ring": SETTINGS["ring_enabled"],
-            "tap_sync": STATE["tap_sync_mode"],
             "lyrics_rev": STATE["lyrics_rev"],
             "reset_offset": reset,
         }
@@ -215,14 +216,34 @@ class Server:
         save_settings()
         return web.json_response({"ok": True})
 
-    async def _save_lrc(self, request):
-        data = await request.json()
-        title, lrc = data.get("title", ""), data.get("lrc", "")
-        if not title or not lrc:
-            return web.json_response({"ok": False})
-        lyrics.save_custom(title, data.get("artist", ""), lrc)
-        STATE["tap_sync_mode"] = False
-        return web.json_response({"ok": True})
+    async def _live(self, request):
+        """Потік того, що має рухатися плавно: звук, курсор, кліки."""
+        ws = web.WebSocketResponse()
+        await ws.prepare(request)
+
+        async def send():
+            while not ws.closed:
+                if is_paused() or STATE["covered"]:
+                    await asyncio.sleep(0.2)
+                    continue
+                burst, STATE["click_burst"] = STATE["click_burst"], None
+                await ws.send_json({"bass": STATE["bass"], "kick": STATE["kick"], "spectrum": STATE["spectrum"],
+                                    "cursor": STATE["cursor"], "down": STATE["mouse_down"], "click": burst})
+                await asyncio.sleep(LIVE_INTERVAL)
+
+        sender = asyncio.create_task(send())
+        try:
+            async for _ in ws:
+                pass
+        finally:
+            sender.cancel()
+            await asyncio.gather(sender, return_exceptions=True)
+        return ws
+
+    def position(self):
+        """Де зараз пісня, у секундах."""
+        position, stamp, playing = self.progress
+        return position + (time.monotonic() - stamp if playing else 0.0)
 
 
 def is_night(now):

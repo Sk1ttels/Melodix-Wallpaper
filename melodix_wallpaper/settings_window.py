@@ -1,5 +1,5 @@
 """Вікно налаштувань. Усі зміни діють одразу."""
-from PySide6.QtCore import QUrl
+from PySide6.QtCore import Qt, QTimer, QUrl
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton,
@@ -15,7 +15,7 @@ class SettingsWindow(QDialog):
     def __init__(self, app):
         super().__init__()
         self.app = app
-        self.setWindowTitle(f"Melodix Wallpaper — {tr('Налаштування')}")
+        self.setWindowTitle(tr("Налаштування"))
         self.setMinimumWidth(480)
         layout = QVBoxLayout(self)
         self.tabs = QTabWidget()
@@ -141,8 +141,9 @@ class SettingsWindow(QDialog):
 class LyricsWindow(QDialog):
     """Свій текст для поточної пісні: звичайний або LRC з таймінгом."""
 
-    def __init__(self, title, artist):
+    def __init__(self, server):
         super().__init__()
+        title, artist, _ = server.track
         self.track = (title, artist)
         self.setWindowTitle(f"{artist} — {title}")
         self.resize(560, 560)
@@ -169,6 +170,111 @@ class LyricsWindow(QDialog):
             lyrics.save_custom(*self.track, self.text.toPlainText())
         except OSError as e:
             self.note.setText(tr("Не вдалося зберегти: {}").format(e))
+            return
+        STATE["lyrics_rev"] += 1
+        self.close()
+
+
+class TimingWindow(QDialog):
+    """Розмітка часу: пробіл на початку кожного рядка, поки грає пісня."""
+
+    def __init__(self, server):
+        super().__init__()
+        self.server = server
+        self.track = server.track
+        title, artist, duration = self.track
+        self.lines, self.times = [], []
+        self.setWindowTitle(f"{tr('Таймінг тексту')}: {artist} — {title}")
+        self.resize(620, 340)
+        layout = QVBoxLayout(self)
+        hint = QLabel(tr("Почніть пісню спочатку й натискайте ПРОБІЛ у мить, коли починається виділений рядок. "
+                         "Backspace повертає на рядок назад."))
+        hint.setWordWrap(True)
+        layout.addWidget(hint)
+        self.view = QLabel(tr("Шукаю текст…"))
+        self.view.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.view.setTextFormat(Qt.TextFormat.PlainText)
+        self.view.setWordWrap(True)
+        font = self.view.font()
+        font.setPointSizeF(font.pointSizeF() * 1.35)
+        self.view.setFont(font)
+        layout.addWidget(self.view, 1)
+        self.status = QLabel()
+        layout.addWidget(self.status)
+        row = QHBoxLayout()
+        self.save_button = None
+        for text, handler in (("Пісню спочатку", self._restart), ("Зберегти", self._save), ("Закрити", self.close)):
+            button = QPushButton(tr(text))
+            button.setFocusPolicy(Qt.FocusPolicy.NoFocus)  # пробіл має діставатися вікну
+            button.setAutoDefault(False)
+            button.clicked.connect(handler)
+            row.addWidget(button)
+            if text == "Зберегти":
+                self.save_button = button
+        layout.addLayout(row)
+        self.save_button.setEnabled(False)
+        self.search = server.call(lyrics.find(server.http, title, artist, duration))
+        self.timer = QTimer(self)
+        self.timer.timeout.connect(self._tick)
+        self.timer.start(150)
+
+    def _tick(self):
+        if self.search and self.search.done():
+            search, self.search = self.search, None
+            try:
+                found = search.result()
+                text = found["plain"] or lyrics.strip_times(found["synced"])
+            except Exception as e:
+                log.warning("Таймінг: %s", e)
+                text = ""
+            self.lines = [line.strip() for line in text.splitlines() if line.strip()]
+            if self.lines:
+                self._show_lines()
+            else:
+                self.view.setText(tr("Тексту немає. Спершу додайте його через «Свій текст пісні…»."))
+        if self.server.track and self.server.track[:2] != self.track[:2]:
+            self.timer.stop()
+            self.lines = []
+            self.view.setText(tr("Заграла інша пісня, тому розмітку зупинено."))
+            return
+        position = max(0, int(self.server.position()))
+        self.status.setText(f"{position // 60:02d}:{position % 60:02d}   •   {len(self.times)} / {len(self.lines)}")
+
+    def _show_lines(self):
+        i = len(self.times)
+        if i == len(self.lines):
+            self.view.setText(tr("Готово! Натисніть «Зберегти»."))
+        else:
+            before = self.lines[i - 1] if i else ""
+            self.view.setText("\n\n".join([before, f"▶  {self.lines[i]}  ◀", *self.lines[i + 1:i + 2]]))
+        self.save_button.setEnabled(i == len(self.lines))  # інакше решта рядків зникла б
+
+    def keyPressEvent(self, event):
+        if event.key() == Qt.Key.Key_Space and self.lines and not event.isAutoRepeat():
+            if len(self.times) < len(self.lines):
+                self.times.append(self.server.position())
+                self._show_lines()
+        elif event.key() == Qt.Key.Key_Backspace and self.times:
+            self.times.pop()
+            self._show_lines()
+        else:
+            super().keyPressEvent(event)
+
+    def _restart(self):
+        self.times = []
+        if self.lines:
+            self._show_lines()
+        self.server.call(self.server.control("seek", 0.0))
+
+    def _save(self):
+        rows = []
+        for at, line in zip(self.times, self.lines):
+            cs = round(at * 100)
+            rows.append(f"[{cs // 6000:02d}:{cs // 100 % 60:02d}.{cs % 100:02d}] {line}")
+        try:
+            lyrics.save_custom(*self.track[:2], "\n".join(rows))
+        except OSError as e:
+            self.status.setText(tr("Не вдалося зберегти: {}").format(e))
             return
         STATE["lyrics_rev"] += 1
         self.close()

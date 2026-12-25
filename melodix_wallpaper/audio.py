@@ -38,7 +38,11 @@ def _capture(sc, mic):
     freqs = np.fft.rfftfreq(BLOCK, 1.0 / RATE)
     window = np.hanning(BLOCK)
     sub_mask = (freqs >= 35) & (freqs <= 120)
-    masks = [(freqs >= edges[b]) & (freqs < edges[b + 1]) for b in range(NUM_BARS)]
+    band = np.digitize(freqs, edges) - 1
+    in_band = (band >= 0) & (band < NUM_BARS)
+    band = band[in_band]
+    per_band = np.maximum(1, np.bincount(band, minlength=NUM_BARS))
+    boost = 1.0 + np.arange(NUM_BARS) / NUM_BARS * 2.8
     history, idx = [1.0] * 45, 0
     bass = kick = 0.0
     bars = np.zeros(NUM_BARS)
@@ -54,6 +58,8 @@ def _capture(sc, mic):
                 _silence()
                 time.sleep(0.25)
                 continue
+            # record() чекає на дані, опитуючи систему щомілісекунди, тож більшу частину блоку просто спимо
+            time.sleep(BLOCK / RATE * 0.75)
             data = rec.record(numframes=BLOCK)
             if data is None or len(data) != BLOCK:
                 continue
@@ -69,11 +75,8 @@ def _capture(sc, mic):
             bass = bass * 0.15 + norm * 0.85 if norm > bass else bass * 0.72 + norm * 0.28
             kick = raw_kick if raw_kick > kick else kick * 0.65
 
-            cur = np.zeros(NUM_BARS)
-            ref = max(1.2, peak * 0.85)
-            for b, mask in enumerate(masks):
-                if mask.any():
-                    cur[b] = min(1.0, float(fft[mask].mean()) * (1.0 + b / NUM_BARS * 2.8) / ref)
+            means = np.bincount(band, weights=fft[in_band], minlength=NUM_BARS) / per_band
+            cur = np.minimum(1.0, means * boost / max(1.2, peak * 0.85))
             bars = np.maximum(cur, bars * 0.68)
 
             STATE["bass"], STATE["kick"] = round(bass, 3), round(kick, 3)

@@ -13,6 +13,7 @@
     width: 100vw;
     overflow: hidden;
     font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, "Ubuntu", "Noto Sans", sans-serif;
+    --il: 0px; --it: 0px; --ir: 0px; --ib: 0px; /* місце під панелі ОС */
     --c1: #ffbe76;
     --c2: #ff7979;
     --c3: #686de0;
@@ -179,7 +180,7 @@
     font-family: "Impact", "Oswald", "Segoe UI Black", sans-serif;
     text-transform: uppercase;
     letter-spacing: 0.02em;
-    font-size: 3.1vw;
+    font-size: calc(min(3.1vw, 5.5vh) * var(--fit, 1));
     line-height: 1.25;
     color: rgba(255, 255, 255, 0.14);
     transform: scale(0.88) translateZ(0);
@@ -188,7 +189,7 @@
   }
 
   body.font-modern .lyric-row {
-    font-family: "Segoe UI", -apple-system, sans-serif;
+    font-family: "Segoe UI", -apple-system, "Ubuntu", "Noto Sans", sans-serif;
     font-weight: 800;
     text-transform: none;
     letter-spacing: -0.02em;
@@ -213,7 +214,7 @@
   }
 
   .lyric-row.active {
-    font-size: 5.2vw;
+    font-size: calc(min(5.2vw, 9.2vh) * var(--fit, 1));
     transform: scale(1) translateZ(0);
     color: rgba(255, 255, 255, 0.42);
     padding: 20px 10px;
@@ -221,6 +222,8 @@
 
   .word {
     display: inline-block;
+    max-width: 100%;
+    overflow-wrap: anywhere;
     margin: 0 0.22em;
     will-change: transform;
     transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1), color 0.15s ease;
@@ -245,36 +248,10 @@
     100% { background-position: 100% 50%; }
   }
 
-  .tapsync-bar {
-    display: none;
-    position: fixed;
-    top: 28px;
-    left: 50%;
-    transform: translateX(-50%);
-    z-index: 20;
-    background: rgba(15, 16, 22, 0.85);
-    border: 1px solid rgba(255, 255, 255, 0.22);
-    padding: 10px 18px;
-    border-radius: 14px;
-    align-items: center;
-    gap: 14px;
-    font-size: 0.88rem;
-  }
-  body.tapsync-active .tapsync-bar { display: flex; }
-  .tap-btn {
-    background: var(--c1);
-    color: #09090d;
-    border: none;
-    font-weight: 800;
-    padding: 5px 12px;
-    border-radius: 8px;
-    cursor: pointer;
-  }
-
   .todo-widget {
     position: fixed;
-    left: 3vw;
-    top: 3.5vh;
+    left: calc(3vw + var(--il));
+    top: calc(3.5vh + var(--it));
     z-index: 12;
     width: 260px;
     background: rgba(12, 13, 18, 0.45);
@@ -337,8 +314,8 @@
   .history-popover {
     display: none;
     position: fixed;
-    left: 3vw;
-    bottom: 156px;
+    left: calc(3vw + var(--il));
+    bottom: calc(108px + var(--ib));
     z-index: 15;
     width: 340px;
     background: rgba(12, 13, 18, 0.88);
@@ -367,8 +344,8 @@
 
   .bottom-left {
     position: fixed;
-    left: 3vw;
-    bottom: 72px;
+    left: calc(3vw + var(--il));
+    bottom: calc(24px + var(--ib));
     z-index: 10;
     display: flex;
     align-items: center;
@@ -389,6 +366,7 @@
     will-change: transform;
     transition: border-radius 0.4s ease;
   }
+  .cover-box img:not([src]) { display: none; }
   .cover-box img { width: 100%; height: 100%; object-fit: cover; }
 
   body.theme-vinyl .cover-box {
@@ -500,10 +478,11 @@
 
   .bottom-right {
     position: fixed;
-    right: 3.2vw;
-    bottom: 70px;
+    right: calc(3.2vw + var(--ir));
+    bottom: calc(22px + var(--ib));
     z-index: 5;
     text-align: right;
+    max-width: 44vw;
   }
   .top-widgets { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-bottom: 6px; }
   .clock-big {
@@ -516,6 +495,11 @@
     font-variant-numeric: tabular-nums;
   }
   .date-row { display: flex; align-items: center; justify-content: flex-end; gap: 7px; margin-top: 8px; flex-wrap: wrap; }
+  @media (max-width: 1150px) {
+    .date-row { max-width: 330px; margin-left: auto; }
+    .song-title, .song-artist { max-width: 200px; }
+    .bar-bg { width: 130px; }
+  }
   .date-big { font-size: 1.25rem; font-weight: 600; color: var(--c1); opacity: 0.9; transition: color 1.5s ease; }
   .sys-badge {
     font-size: 0.70rem;
@@ -539,7 +523,7 @@
     position: fixed;
     left: 0;
     right: 0;
-    bottom: 48px;
+    bottom: var(--ib);
     width: 100vw;
     height: 48px;
     z-index: 4;
@@ -580,11 +564,6 @@
   <div class="hist-list" id="histList"></div>
 </div>
 
-<div class="tapsync-bar" id="tapSyncBar">
-  <span>Натискай <b>ПРОБІЛ</b> у такт початку кожного рядка (<span id="tapProgress">0 / 0</span>)</span>
-  <button class="tap-btn" onclick="saveTapSync()">Зберегти LRC</button>
-</div>
-
 <div class="stage" id="stageEl">
   <div class="lyrics-viewport">
     <div class="lyrics-track" id="lyricsTrack">
@@ -595,7 +574,7 @@
 
 <div class="bottom-left">
   <div class="cover-box" id="coverBox">
-    <img id="coverImg" src="" alt="">
+    <img id="coverImg" alt="">
   </div>
   <div class="meta-info">
     <div class="title-row">
@@ -651,8 +630,7 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 const LANG = new URLSearchParams(location.search).get('lang') === 'en' ? 'en' : 'uk';
 const EN = {
   "ЗАВДАННЯ НА СЬОГОДНІ": "TODAY'S TASKS", "Додати справу + Enter...": "Add a task + Enter...",
-  "ІСТОРІЯ ТРЕКІВ": "TRACK HISTORY", "Натискай": "Press", "ПРОБІЛ": "SPACE",
-  "у такт початку кожного рядка (": "as each line starts (", "Зберегти LRC": "Save LRC",
+  "ІСТОРІЯ ТРЕКІВ": "TRACK HISTORY", 
   "УВІМКНИ ТРЕК У SPOTIFY": "PLAY A TRACK ON SPOTIFY", "Очікування Spotify...": "Waiting for Spotify...",
   "Попередній трек": "Previous track", "Пауза / Відтворити": "Play / Pause", "Наступний трек": "Next track",
   "Зберегти в Уподобані Spotify": "Save to Liked Songs", "Історія прослуханих треків": "Listening history",
@@ -729,11 +707,15 @@ function deleteTodo(e, idx) {
 renderTodos();
 
 let trackHistory = JSON.parse(localStorage.getItem('spotify_track_history') || '[]');
-const todayKey = new Date().toISOString().slice(0, 10);
-let statsData = JSON.parse(localStorage.getItem('spotify_daily_stats') || '{}');
-if (statsData.date !== todayKey) {
-  statsData = { date: todayKey, seconds: 0, artists: {} };
+function dayKey() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
+let statsData = JSON.parse(localStorage.getItem('spotify_daily_stats') || '{}');
+function rollStats() {
+  if (statsData.date !== dayKey()) statsData = { date: dayKey(), seconds: 0, artists: {} };
+}
+rollStats();
 
 function addTrackToHistory(title, artist) {
   const nowStr = new Date().toTimeString().slice(0, 5);
@@ -862,50 +844,13 @@ function seekTrack(e) {
   fetch(`${API_BASE}/api/control?action=seek&pos=${targetSec.toFixed(2)}`).catch(() => {});
 }
 
-let tapSyncActive = false;
-let tapIndex = 0;
-let tapRecordedLines = [];
 let currentSongTitle = "";
 let currentSongArtist = "";
-
-function formatLrcTag(sec) {
-  const m = Math.floor(sec / 60);
-  const s = Math.floor(sec % 60);
-  const ms = Math.floor((sec - Math.floor(sec)) * 100);
-  return `[${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}.${String(ms).padStart(2, '0')}]`;
-}
-
-function saveTapSync() {
-  if (tapRecordedLines.length === 0) return;
-  const lrcText = tapRecordedLines.map(item => `${formatLrcTag(item.time)} ${item.text}`).join(NL);
-  fetch(`${API_BASE}/api/save_lrc`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ title: currentSongTitle, artist: currentSongArtist, lrc: lrcText })
-  }).then(() => {
-    parsedLines = parseKaraokeLRC(lrcText, duration);
-    renderAllLines();
-    tapSyncActive = false;
-    document.body.classList.remove('tapsync-active');
-  }).catch(() => {});
-}
 
 window.addEventListener('keydown', (e) => {
   if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
   if (e.key === 'ArrowLeft') changeOffset(-0.1);
   if (e.key === 'ArrowRight') changeOffset(0.1);
-  if (e.code === 'Space' && tapSyncActive && parsedLines.length > 0) {
-    e.preventDefault();
-    const curSec = rawPosition + (isPlaying ? (performance.now() - lastSyncTime) / 1000 : 0);
-    if (tapIndex < parsedLines.length) {
-      const lineObj = parsedLines[tapIndex];
-      lineObj.time = curSec;
-      tapRecordedLines.push({ time: curSec, text: lineObj.text });
-      tapIndex++;
-      document.getElementById('tapProgress').textContent = `${tapIndex} / ${parsedLines.length}`;
-      if (tapIndex >= parsedLines.length) saveTapSync();
-    }
-  }
 });
 
 let frameInterval = 1000 / 60;
@@ -915,6 +860,7 @@ const FX_INTERVAL = 1000 / 75;
 
 
 let currentTrackKey = "";
+let currentCover = "";
 let parsedLines = [];
 let rawPosition = 0;
 let lastSyncTime = performance.now();
@@ -937,7 +883,6 @@ let currentCursor = [0.5, 0.5];
 let prevCursorX = window.innerWidth * 0.5;
 let mouseDown = false;
 let nativeClicks = true;
-let lastBurstStamp = 0;
 let pauseStartedAt = performance.now();
 
 let snowEnabled = true, frostEnabled = true, particlesEnabled = true, ringEnabled = true;
@@ -1029,7 +974,7 @@ for (let i = 0; i < driftCols; i++) {
 }
 
 function clearSnowAndFrost() {
-  const groundY = fxCanvas.height - 48;
+  const groundY = fxCanvas.height - insets[3];
   for (let i = 0; i < driftCols; i++) {
     if (snowDrift[i] > 2 && i % 3 === 0) {
       snowSplash.push({
@@ -1101,6 +1046,7 @@ updateClock();
 
 setInterval(() => {
   if (isPlaying && !isEcoPaused && currentSongArtist) {
+    rollStats();
     statsData.seconds = (statsData.seconds || 0) + 1;
     statsData.artists[currentSongArtist] = (statsData.artists[currentSongArtist] || 0) + 1;
     if (statsData.seconds % 10 === 0) {
@@ -1270,7 +1216,10 @@ function renderAllLines() {
   const trackEl = document.getElementById('lyricsTrack');
   trackEl.innerHTML = parsedLines.map((line, lIdx) => {
     const wordsHtml = line.words.map((w, wIdx) => `<span class="word" id="w-${lIdx}-${wIdx}">${esc(w.text)}</span>`).join(' ');
-    return `<div class="lyric-row" id="line-${lIdx}">${wordsHtml}</div>`;
+    // Дуже довгі рядки та слова зменшуємо, щоб вони вміщалися
+    const longest = Math.max(...line.words.map(w => w.text.length));
+    const fit = Math.max(0.4, Math.min(1, 62 / line.text.length, 24 / longest));
+    return `<div class="lyric-row" id="line-${lIdx}" style="--fit: ${fit.toFixed(2)}">${wordsHtml}</div>`;
   }).join('');
 }
 
@@ -1316,25 +1265,15 @@ async function pollSpotify() {
     if (typeof data.frost === 'boolean') frostEnabled = data.frost;
     if (typeof data.particles === 'boolean') particlesEnabled = data.particles;
     if (typeof data.ring === 'boolean') ringEnabled = data.ring;
-    nativeClicks = data.native_clicks !== false;
-    if (nativeClicks) mouseDown = Boolean(data.mouse_down);
+    nativeClicks = Boolean(data.native_clicks);
+    if (data.insets) applyInsets(data.insets);
+    if (data.new_tasks?.length) {
+      for (const text of data.new_tasks) todos.push({ text, done: false });
+      localStorage.setItem('spotify_wall_todos', JSON.stringify(todos));
+      todoCollapsed = false;
+      renderTodos();
+    }
     document.getElementById('likeBtn').style.display = data.can_like === false ? 'none' : '';
-
-    if (Array.isArray(data.click_burst) && data.click_burst[2] !== lastBurstStamp) {
-      lastBurstStamp = data.click_burst[2];
-      spawnSnowball(data.click_burst[0] * fxCanvas.width, data.click_burst[1] * fxCanvas.height);
-    }
-
-    if (data.tap_sync && !tapSyncActive) {
-      tapSyncActive = true;
-      tapIndex = 0;
-      tapRecordedLines = [];
-      document.body.classList.add('tapsync-active');
-      document.getElementById('tapProgress').textContent = `0 / ${parsedLines.length}`;
-    } else if (!data.tap_sync && tapSyncActive) {
-      tapSyncActive = false;
-      document.body.classList.remove('tapsync-active');
-    }
 
     if (data.look) syncLook(data.look);
     if (data.season) season = data.season;
@@ -1360,11 +1299,6 @@ async function pollSpotify() {
       if (!isCovered) requestAnimationFrame(animationLoop);
     }
 
-    targetBass = data.bass || 0;
-    targetKick = data.kick || 0;
-    if (Array.isArray(data.spectrum) && data.spectrum.length === 32) targetSpectrum = data.spectrum;
-    if (Array.isArray(data.cursor) && data.cursor.length === 2) targetCursor = data.cursor;
-
     const nowPerf = performance.now();
 
     if (!data.active || !data.title) {
@@ -1387,6 +1321,17 @@ async function pollSpotify() {
 
     document.getElementById('playPauseBtn').textContent = data.playing ? '⏸' : '▶';
 
+    if (data.cover !== currentCover) {
+      currentCover = data.cover;
+      const img = document.getElementById('coverImg');
+      if (data.cover) {
+        img.onload = () => updatePaletteFromCover(img);
+        img.src = data.cover;
+      } else {
+        img.removeAttribute('src');
+      }
+    }
+
     const key = `${data.artist} - ${data.title}`;
     if (key !== currentTrackKey) {
       lyricsRev = data.lyrics_rev;
@@ -1404,16 +1349,12 @@ async function pollSpotify() {
       document.getElementById('songArtist').textContent = data.artist;
       document.getElementById('marqueeBg').textContent = `${data.title.toUpperCase()} • ${data.artist.toUpperCase()} • `.repeat(4);
 
-      if (data.cover) {
-        const img = document.getElementById('coverImg');
-        img.onload = () => updatePaletteFromCover(img);
-        img.src = data.cover;
-      }
       fetchBestLyrics(data.title, data.artist, duration);
       return;
     }
 
-    if (data.lyrics_rev !== lyricsRev) {
+    // Тривалість Spotify інколи повідомляє вже після назви, а від неї залежить вибір тексту
+    if (data.lyrics_rev !== lyricsRev || Math.abs(data.duration - duration) > 2) {
       lyricsRev = data.lyrics_rev;
       fetchBestLyrics(data.title, data.artist, data.duration);
     }
@@ -1422,6 +1363,9 @@ async function pollSpotify() {
     if (Math.abs(data.position - predictedPos) > 0.35 || data.playing !== isPlaying) {
       rawPosition = data.position;
       lastSyncTime = nowPerf;
+    } else {
+      // Дрібну розбіжність згладжуємо, щоб текст не відставав і не смикався
+      rawPosition += (data.position - predictedPos) * 0.2;
     }
     isPlaying = data.playing;
     duration = data.duration;
@@ -1503,6 +1447,13 @@ function drawSeason(w, h, cursorX, cursorY) {
   }
 }
 
+let insets = [0, 0, 0, 0];
+function applyInsets(next) {
+  if (String(next) === String(insets)) return;
+  insets = next;
+  ['--il', '--it', '--ir', '--ib'].forEach((name, i) => document.body.style.setProperty(name, `${next[i]}px`));
+}
+
 function drawFxLayer(now) {
   const w = fxCanvas.width, h = fxCanvas.height;
   fxCtx.clearRect(0, 0, w, h);
@@ -1523,7 +1474,7 @@ function drawFxLayer(now) {
   if (snowEnabled && season !== 'winter') drawSeason(w, h, cursorX, cursorY);
 
   if (snowEnabled && season === 'winter') {
-    const groundY = h - 48;
+    const groundY = h - insets[3];
     const bassWind = currentKick * 1.5;
 
     for (const s of snowflakes) {
@@ -1739,6 +1690,7 @@ let loopStamp = -1;
 let cssSteppedAt = 0;
 function stepCssAnimations() {
   const now = performance.now();
+  if (now - cssSteppedAt < 30) return; // це повільні фонові рухи, 30 к/с для них досить
   const dt = Math.min(100, now - cssSteppedAt);
   cssSteppedAt = now;
   for (const a of document.getAnimations()) {
@@ -1796,7 +1748,7 @@ function animationLoop(now) {
     }
   }
 
-  if (parsedLines.length > 0 && !tapSyncActive) {
+  if (parsedLines.length > 0) {
     const syncedPos = curPos + lyricsOffset;
     let activeLine = 0;
     for (let i = 0; i < parsedLines.length; i++) {
@@ -1841,13 +1793,44 @@ function animationLoop(now) {
   }
 }
 
-// Де ОС не дає глобального стану миші (Linux), кліки ловить сама сторінка
 window.addEventListener('mousedown', (e) => {
-  if (nativeClicks || e.button !== 0) return;
-  mouseDown = true;
-  if (!e.target.closest('button, input, .mode-btn, .todo-widget, .bar-bg, .history-popover')) spawnSnowball(e.clientX, e.clientY);
+  if (e.button !== 0) return;
+  if (!nativeClicks) mouseDown = true;
+  if (!e.target.closest(CONTROLS)) spawnSnowball(e.clientX, e.clientY);
 });
 window.addEventListener('mouseup', () => { if (!nativeClicks) mouseDown = false; });
+
+const CONTROLS = 'button, input, .mode-btn, .bar-bg, .todo-widget, .history-popover';
+
+// На Windows і macOS шпалери лежать під іконками й самі кліків не отримують,
+// тому програма передає їх координати, а сторінка «натискає» те, що там намальовано
+function desktopClick(x, y) {
+  const target = document.elementFromPoint(x, y);
+  if (target?.closest(CONTROLS)) {
+    target.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: x, clientY: y }));
+  } else {
+    spawnSnowball(x, y);
+  }
+}
+
+function connectLive() {
+  const ws = new WebSocket(`${API_BASE.replace('http', 'ws')}/api/live`);
+  ws.onmessage = (e) => {
+    const live = JSON.parse(e.data);
+    targetBass = live.bass;
+    targetKick = Math.max(live.kick, targetKick * 0.6);
+    targetSpectrum = live.spectrum;
+    targetCursor = live.cursor;
+    if (nativeClicks) mouseDown = live.down;
+    if (live.click) desktopClick(live.click[0] * window.innerWidth, live.click[1] * window.innerHeight);
+  };
+  ws.onclose = () => {
+    targetBass = targetKick = 0;
+    targetSpectrum = new Array(32).fill(0);
+    setTimeout(connectLive, 1500);
+  };
+}
+connectLive();
 
 setInterval(pollSpotify, 300);
 pollSpotify();

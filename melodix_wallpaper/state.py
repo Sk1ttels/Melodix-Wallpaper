@@ -68,9 +68,10 @@ STATE = {
     "pomodoro_active": False,
     "pomodoro_end": 0.0,
     "pomodoro_mode": "work",
-    "tap_sync_mode": False,
     "lyrics_rev": 0,  # зростає, коли сторінці треба перечитати текст
     "reset_offset_flag": False,
+    "new_tasks": [],  # завдання з трея, які ще не забрала сторінка
+    "insets": [0, 0, 0, 0],  # панелі ОС: ліворуч, згори, праворуч, знизу
     "weather": "",
     "bass": 0.0,
     "kick": 0.0,
@@ -79,6 +80,7 @@ STATE = {
     "mouse_down": False,
     "click_burst": None,
     "cpu_load": 0,
+    "refresh_rate": 60.0,
 }
 
 

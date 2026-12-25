@@ -1,5 +1,6 @@
 """Точка входу: вікно шпалер, трей та фонові монітори."""
 import argparse
+import hashlib
 import json
 import logging
 import logging.handlers
@@ -10,17 +11,18 @@ import threading
 import time
 
 import psutil
-from PySide6.QtCore import QLockFile, QRect, Qt, QTimer, QUrl
+from PySide6.QtCore import QCoreApplication, QLockFile, QRect, Qt, QTimer, QUrl
 from PySide6.QtGui import QAction, QColor, QCursor, QDesktopServices, QIcon, QPainter, QPen, QPixmap
 from PySide6.QtWebEngineCore import QWebEnginePage, QWebEngineProfile
 from PySide6.QtWebEngineWidgets import QWebEngineView
-from PySide6.QtWidgets import QApplication, QMenu, QMessageBox, QSystemTrayIcon
+from PySide6.QtNetwork import QLocalServer, QLocalSocket
+from PySide6.QtWidgets import QApplication, QInputDialog, QMenu, QMessageBox, QSystemTrayIcon
 
 from . import __version__, online, platforms
 from .audio import monitor_audio
 from .i18n import language, tr
 from .server import Server
-from .settings_window import LyricsWindow, SettingsWindow
+from .settings_window import LyricsWindow, SettingsWindow, TimingWindow
 from .state import APP_NAME, DATA_DIR, SETTINGS, STATE, load_settings, log
 
 TITLE = "Melodix Wallpaper"
@@ -53,6 +55,7 @@ class Wallpaper(QWebEngineView):
         self.windowed = SETTINGS["windowed"]
         self.setPage(QWebEnginePage(profile, self))
         self.page().setBackgroundColor(QColor(9, 9, 13))
+        self.page().renderProcessTerminated.connect(self._page_crashed)
         self.setWindowTitle(TITLE)
         if self.windowed:
             self.resize(1280, 720)
@@ -64,12 +67,33 @@ class Wallpaper(QWebEngineView):
             self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
             platform.set_window_flags(self)
 
+    def _page_crashed(self, status, code):
+        if status != QWebEnginePage.RenderProcessTerminationStatus.NormalTerminationStatus:
+            log.warning("Сторінка аварійно завершилася (%s), перезавантажую", code)
+            QTimer.singleShot(1000, self.reload)
+
     def contextMenuEvent(self, event):
         self.menu.popup(event.globalPos())
 
     def area(self):
         screen = QApplication.primaryScreen()
         return QRect(screen.virtualGeometry() if self.multi_monitor else screen.geometry())
+
+    def insets(self):
+        """Скільки пікселів по краях займають панелі та док."""
+        area, result = self.area(), [0, 0, 0, 0]
+        if self.windowed:
+            return result
+        for screen in QApplication.screens():
+            full, free = screen.geometry(), screen.availableGeometry()
+            if not area.contains(full.center()):
+                continue
+            gaps = (free.left() - full.left(), free.top() - full.top(),
+                    full.right() - free.right(), full.bottom() - free.bottom())
+            touches = (full.left() <= area.left(), full.top() <= area.top(),
+                       full.right() >= area.right(), full.bottom() >= area.bottom())
+            result = [max(r, g) if t else r for r, g, t in zip(result, gaps, touches)]
+        return result
 
     def place(self):
         if self.windowed:
@@ -98,7 +122,7 @@ class App:
         self.profile.setCachePath(str(DATA_DIR / "cache"))
 
         self.settings_window = None
-        self.lyrics_window = None
+        self.editor = None
         self.update_url = ""
         self.update_version = ""
         self.update_future = None
@@ -114,8 +138,14 @@ class App:
             signal_.connect(lambda *_: QTimer.singleShot(1000, self.view_place))
         qt.primaryScreen().geometryChanged.connect(lambda *_: QTimer.singleShot(1000, self.view_place))
 
+        QLocalServer.removeServer(socket_name())  # міг лишитися після збою
+        self.instance_server = QLocalServer(qt)
+        self.instance_server.setSocketOptions(QLocalServer.SocketOption.UserAccessOption)
+        self.instance_server.newConnection.connect(self._second_launch)
+        self.instance_server.listen(socket_name())
+
         self.timers = []
-        self._every(50, self._poll_cursor)
+        self._every(33, self._poll_cursor)
         self._every(1000, self._poll_system)
         self._every(24 * 3600 * 1000, self._check_update)
         QTimer.singleShot(15000, self._check_update)
@@ -174,8 +204,10 @@ class App:
         menu.addSeparator()
         toggle(tr("Пауза анімації"), "manual_pause")
         toggle(tr("Pomodoro таймер (25 / 5 хв)"), "pomodoro_active", self._start_pomodoro)
-        toggle(tr("Редактор таймінгу тексту (Пробіл)"), "tap_sync_mode")
-        action(tr("Свій текст пісні…"), self.open_lyrics)
+        action(tr("Додати завдання…"), self.add_task)
+        menu.addSeparator()
+        action(tr("Свій текст пісні…"), lambda: self.open_editor(LyricsWindow))
+        action(tr("Таймінг тексту…"), lambda: self.open_editor(TimingWindow))
         action(tr("Скинути зсув тексту (0.00с)"), lambda: STATE.update(reset_offset_flag=True))
         menu.addSeparator()
         action(tr("Налаштування…"), self.open_settings)
@@ -198,17 +230,26 @@ class App:
         self.settings_window.raise_()
         self.settings_window.activateWindow()
 
-    def open_lyrics(self):
+    def _second_launch(self):
+        self.instance_server.nextPendingConnection().deleteLater()
+        self.open_settings()
+
+    def open_editor(self, window_class):
         if not self.server.track:
             self.tray.showMessage(TITLE, tr("Спершу увімкніть пісню у Spotify."))
             return
-        if self.lyrics_window:
-            self.lyrics_window.close()
-            self.lyrics_window.deleteLater()
-        self.lyrics_window = LyricsWindow(*self.server.track)
-        self.lyrics_window.show()
-        self.lyrics_window.raise_()
-        self.lyrics_window.activateWindow()
+        if self.editor:
+            self.editor.close()
+            self.editor.deleteLater()
+        self.editor = window_class(self.server)
+        self.editor.show()
+        self.editor.raise_()
+        self.editor.activateWindow()
+
+    def add_task(self):
+        text, ok = QInputDialog.getText(None, TITLE, tr("Нове завдання:"))
+        if ok and text.strip():
+            STATE["new_tasks"].append(text.strip())
 
     def change_language(self):
         self._rebuild_menu()
@@ -243,6 +284,8 @@ class App:
 
     # --- монітори (головний потік) ---
     def _poll_cursor(self):
+        if STATE["covered"] or STATE["manual_pause"] or STATE["smart_paused"]:
+            return
         area = self.view.geometry() if self.view.windowed else self.view.area()
         pos = QCursor.pos()
         x = min(1.0, max(0.0, (pos.x() - area.x()) / max(1, area.width())))
@@ -253,13 +296,15 @@ class App:
             if down is None:
                 return
             STATE["mouse_down"] = down
-            if down and not self.prev_down and self.platform.desktop_focused(self.view):
+            if down and not self.prev_down and not self.view.windowed and self.platform.desktop_focused(self.view):
                 STATE["click_burst"] = [round(x, 3), round(y, 3), round(time.time(), 3)]
             self.prev_down = down
         except Exception as e:
             log.debug("Курсор: %s", e)
 
     def _poll_system(self):
+        STATE["insets"] = self.view.insets()
+        STATE["refresh_rate"] = self.view.screen().refreshRate()
         STATE["cpu_load"] = round(psutil.cpu_percent())
         try:
             STATE["smart_paused"] = SETTINGS["smart_pause_enabled"] and self.platform.fullscreen_active()
@@ -274,6 +319,10 @@ class App:
             STATE["covered"] = False
         if self.update_future and self.update_future.done():
             self._finish_update_check()
+
+
+def socket_name():
+    return f"{APP_NAME}-{hashlib.sha1(str(DATA_DIR).encode()).hexdigest()[:12]}"
 
 
 def setup_logging():
@@ -354,6 +403,10 @@ def main():
         return 0
     if not lock.tryLock(500):
         log.warning("Програма вже запущена.")
+        QCoreApplication(sys.argv[:1])
+        socket = QLocalSocket()
+        socket.connectToServer(socket_name())  # запущена копія відкриє налаштування
+        socket.waitForConnected(1000)
         return 0
     if args.window:
         SETTINGS["windowed"] = True
