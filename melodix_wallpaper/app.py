@@ -23,7 +23,7 @@ from .server import Server
 from .settings_window import SettingsWindow
 from .state import APP_NAME, DATA_DIR, SETTINGS, STATE, load_settings, log
 
-TITLE = "Spotify Live Wallpaper"
+TITLE = "Melodix Wallpaper"
 
 
 def make_icon(size=256):
@@ -315,7 +315,7 @@ def smoke_test(app, report):
 
 
 def main():
-    parser = argparse.ArgumentParser(prog="spotify-wallpaper", description=TITLE)
+    parser = argparse.ArgumentParser(prog="melodix-wallpaper", description=TITLE)
     parser.add_argument("--window", action="store_true", help="відкрити у звичайному вікні")
     parser.add_argument("--quit", action="store_true", help="закрити запущену копію")
     parser.add_argument("--version", action="version", version=__version__)
@@ -346,7 +346,7 @@ def main():
     qt = QApplication(sys.argv[:1])
     qt.setApplicationName(APP_NAME)
     qt.setApplicationDisplayName(TITLE)
-    qt.setDesktopFileName("spotify-wallpaper")
+    qt.setDesktopFileName("melodix-wallpaper")
     qt.setQuitOnLastWindowClosed(False)
     qt.setWindowIcon(make_icon())
 

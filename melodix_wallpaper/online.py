@@ -12,7 +12,7 @@ from .i18n import language, tr
 from .state import LYRICS_CACHE_DIR, LYRICS_DIR, SETTINGS, SSL_CONTEXT, STATE, log
 
 LRCLIB = "https://lrclib.net/api/"
-RELEASES = "https://api.github.com/repos/Sk1ttels/SpotifyWallpaper/releases/latest"
+RELEASES = "https://api.github.com/repos/Sk1ttels/Melodix-Wallpaper/releases/latest"
 CACHE_LIMIT = 2000
 PLAIN_TTL = 7 * 86400
 
@@ -21,7 +21,7 @@ def new_session():
     return aiohttp.ClientSession(
         connector=aiohttp.TCPConnector(ssl=SSL_CONTEXT),
         timeout=aiohttp.ClientTimeout(total=8),
-        headers={"User-Agent": f"SpotifyWallpaper/{__version__}"},
+        headers={"User-Agent": f"MelodixWallpaper/{__version__}"},
         trust_env=True,
     )
 

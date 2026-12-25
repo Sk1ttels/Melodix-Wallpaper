@@ -9,9 +9,9 @@ from pathlib import Path
 
 import certifi
 
-log = logging.getLogger("spotify_wallpaper")
+log = logging.getLogger("melodix_wallpaper")
 
-APP_NAME = "SpotifyWallpaper"
+APP_NAME = "MelodixWallpaper"
 WEB_DIR = Path(__file__).resolve().parent / "web"
 NUM_BARS = 32
 

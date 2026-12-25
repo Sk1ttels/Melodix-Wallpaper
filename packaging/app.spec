@@ -6,16 +6,16 @@ from pathlib import Path
 from PyInstaller.utils.hooks import collect_data_files, collect_submodules
 
 root = Path(SPECPATH).parent
-version = re.search(r'"(.+?)"', (root / "spotify_wallpaper/__init__.py").read_text()).group(1)
+version = re.search(r'"(.+?)"', (root / "melodix_wallpaper/__init__.py").read_text()).group(1)
 platform = {"win32": "windows", "darwin": "macos"}.get(sys.platform, "linux")
-hidden = [f"spotify_wallpaper.platforms.{platform}"]
+hidden = [f"melodix_wallpaper.platforms.{platform}"]
 if platform == "windows":
     hidden += collect_submodules("winrt")
 
 a = Analysis(
     [str(root / "run.py")],
     pathex=[str(root)],
-    datas=[(str(root / "spotify_wallpaper/web"), "spotify_wallpaper/web")] + collect_data_files("soundcard"),
+    datas=[(str(root / "melodix_wallpaper/web"), "melodix_wallpaper/web")] + collect_data_files("soundcard"),
     hiddenimports=hidden,
     excludes=["tkinter", "PyQt5", "PyQt6", "PIL", "matplotlib"],
 )
@@ -36,13 +36,13 @@ a.binaries = needed(a.binaries)
 a.datas = needed(a.datas)
 pyz = PYZ(a.pure)
 icon = str(root / "packaging" / ("icon.ico" if platform == "windows" else "icon.png"))
-exe = EXE(pyz, a.scripts, exclude_binaries=True, name="SpotifyWallpaper", console=False, upx=False,
+exe = EXE(pyz, a.scripts, exclude_binaries=True, name="MelodixWallpaper", console=False, upx=False,
           icon=None if platform == "linux" else icon)
-coll = COLLECT(exe, a.binaries, a.datas, name="SpotifyWallpaper", upx=False)
+coll = COLLECT(exe, a.binaries, a.datas, name="MelodixWallpaper", upx=False)
 if platform == "macos":
     app = BUNDLE(
-        coll, name="SpotifyWallpaper.app", icon=icon, version=version,
-        bundle_identifier="io.github.sk1ttels.spotifywallpaper",
+        coll, name="MelodixWallpaper.app", icon=icon, version=version,
+        bundle_identifier="io.github.sk1ttels.melodixwallpaper",
         info_plist={
             "LSUIElement": True,
             "NSHighResolutionCapable": True,

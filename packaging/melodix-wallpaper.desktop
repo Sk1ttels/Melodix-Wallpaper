@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=Spotify Wallpaper
+Name=Melodix Wallpaper
 Comment=Живі шпалери з текстом пісень зі Spotify
-Exec=SpotifyWallpaper
-Icon=spotify-wallpaper
+Exec=MelodixWallpaper
+Icon=melodix-wallpaper
 Categories=AudioVideo;Audio;
 Terminal=false

@@ -170,7 +170,7 @@ def is_covered(window):
 
 
 def _autostart_file():
-    return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "autostart" / "spotify-wallpaper.desktop"
+    return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "autostart" / "melodix-wallpaper.desktop"
 
 
 def _quote(arg):
@@ -188,5 +188,5 @@ def set_autostart(enabled):
         path.unlink(missing_ok=True)
         return
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text("[Desktop Entry]\nType=Application\nName=Spotify Wallpaper\n"
+    path.write_text("[Desktop Entry]\nType=Application\nName=Melodix Wallpaper\n"
                     f"Exec={' '.join(map(_quote, launch_command()))}\nX-GNOME-Autostart-Delay=5\n", encoding="utf-8")

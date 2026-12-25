@@ -232,7 +232,7 @@ def set_accent(r, g, b):
 
 
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
-RUN_NAME = "SpotifyWallpaper"
+RUN_NAME = "MelodixWallpaper"
 
 
 def _old_shortcut():

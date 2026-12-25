@@ -1,4 +1,4 @@
-# Spotify Live Wallpaper
+# Melodix Wallpaper
 
 Живі шпалери для Windows, macOS і Linux: караоке-текст пісні, що грає у Spotify, обкладинка, візуалізатор звуку, сніг та іній, годинник, погода, список справ і Pomodoro.
 
@@ -8,14 +8,14 @@
 
 ## Завантажити
 
-Файли лежать на сторінці [Releases](https://github.com/Sk1ttels/SpotifyWallpaper/releases/latest). Python встановлювати не треба, потрібна лише програма Spotify для комп'ютера.
+Файли лежать на сторінці [Releases](https://github.com/Sk1ttels/Melodix-Wallpaper/releases/latest). Python встановлювати не треба, потрібна лише програма Spotify для комп'ютера.
 
 | ОС | Файл | Як запустити |
 |---|---|---|
-| Windows 10 / 11 (x64) | `SpotifyWallpaper-Windows-Setup.exe` | Встановити. Або розпакувати `Windows-Portable.zip` і запустити `SpotifyWallpaper.exe` |
-| macOS 14+ (M1 і новіші) | `SpotifyWallpaper-macOS-AppleSilicon.dmg` | Перетягнути в Applications |
-| macOS 14+ (Intel) | `SpotifyWallpaper-macOS-Intel.dmg` | Перетягнути в Applications |
-| Linux x86_64 (glibc 2.35+: Ubuntu 22.04, Debian 12, Fedora 36 і новіші) | `SpotifyWallpaper-Linux-x86_64.AppImage` | `chmod +x`, потім запустити |
+| Windows 10 / 11 (x64) | `MelodixWallpaper-Windows-Setup.exe` | Встановити. Або розпакувати `Windows-Portable.zip` і запустити `MelodixWallpaper.exe` |
+| macOS 14+ (M1 і новіші) | `MelodixWallpaper-macOS-AppleSilicon.dmg` | Перетягнути в Applications |
+| macOS 14+ (Intel) | `MelodixWallpaper-macOS-Intel.dmg` | Перетягнути в Applications |
+| Linux x86_64 (glibc 2.35+: Ubuntu 22.04, Debian 12, Fedora 36 і новіші) | `MelodixWallpaper-Linux-x86_64.AppImage` | `chmod +x`, потім запустити |
 
 Програма не має платного цифрового підпису, тому перший запуск треба підтвердити:
 
@@ -52,9 +52,9 @@
 
 Налаштування, журнал `app.log` і власні тексти `custom_lyrics/*.lrc` лежать тут:
 
-- Windows: `%APPDATA%\SpotifyWallpaper`
-- macOS: `~/Library/Application Support/SpotifyWallpaper`
-- Linux: `~/.local/share/SpotifyWallpaper`
+- Windows: `%APPDATA%\MelodixWallpaper`
+- macOS: `~/Library/Application Support/MelodixWallpaper`
+- Linux: `~/.local/share/MelodixWallpaper`
 
 Знайдені тексти зберігаються в `lyrics_cache`, тому вдруге з’являються одразу й без інтернету.
 

@@ -8,7 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
-from spotify_wallpaper.app import make_icon  # noqa: E402
+from melodix_wallpaper.app import make_icon  # noqa: E402
 
 app = QApplication([])
 out = Path(__file__).resolve().parent

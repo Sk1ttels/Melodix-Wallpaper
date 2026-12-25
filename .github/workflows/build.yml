@@ -52,20 +52,20 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $p = Start-Process dist\SpotifyWallpaper\SpotifyWallpaper.exe -ArgumentList '--smoke-test','smoke.json' -PassThru
+          $p = Start-Process dist\MelodixWallpaper\MelodixWallpaper.exe -ArgumentList '--smoke-test','smoke.json' -PassThru
           if (-not $p.WaitForExit(90000)) { $p.Kill(); $code = 'timeout' } else { $code = $p.ExitCode }
           if (Test-Path smoke.json) { Get-Content smoke.json -Encoding utf8 }
-          Get-Content "$env:APPDATA\SpotifyWallpaper\app.log" -Encoding utf8 -ErrorAction SilentlyContinue
+          Get-Content "$env:APPDATA\MelodixWallpaper\app.log" -Encoding utf8 -ErrorAction SilentlyContinue
           if ($code -ne 0) { throw "smoke test: $code" }
       - name: Test the built app (macOS)
         if: runner.os == 'macOS'
         run: |
-          dist/SpotifyWallpaper.app/Contents/MacOS/SpotifyWallpaper --smoke-test smoke.json || code=$?
+          dist/MelodixWallpaper.app/Contents/MacOS/MelodixWallpaper --smoke-test smoke.json || code=$?
           cat smoke.json; exit ${code:-0}
       - name: Test the built app (Linux)
         if: runner.os == 'Linux'
         run: |
-          xvfb-run -a dbus-run-session -- dist/SpotifyWallpaper/SpotifyWallpaper --smoke-test smoke.json || code=$?
+          xvfb-run -a dbus-run-session -- dist/MelodixWallpaper/MelodixWallpaper --smoke-test smoke.json || code=$?
           cat smoke.json; exit ${code:-0}
 
       - name: Package (Windows)
@@ -74,17 +74,17 @@ jobs:
         run: |
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
-          $version = python -c "import spotify_wallpaper; print(spotify_wallpaper.__version__)"
+          $version = python -c "import melodix_wallpaper; print(melodix_wallpaper.__version__)"
           & $iscc "/DVersion=$version" packaging\installer.iss
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          Compress-Archive dist\SpotifyWallpaper release\SpotifyWallpaper-Windows-Portable.zip
+          Compress-Archive dist\MelodixWallpaper release\MelodixWallpaper-Windows-Portable.zip
       - name: Package (macOS)
         if: runner.os == 'macOS'
         run: |
           mkdir -p release dmg
-          cp -R dist/SpotifyWallpaper.app dmg/
+          cp -R dist/MelodixWallpaper.app dmg/
           ln -s /Applications dmg/Applications
-          hdiutil create -volname "Spotify Wallpaper" -srcfolder dmg -format UDZO "release/SpotifyWallpaper-${{ matrix.name }}.dmg"
+          hdiutil create -volname "Melodix Wallpaper" -srcfolder dmg -format UDZO "release/MelodixWallpaper-${{ matrix.name }}.dmg"
       - name: Package (Linux)
         if: runner.os == 'Linux'
         run: |
@@ -109,6 +109,6 @@ jobs:
         with:
           path: files
           merge-multiple: true
-      - run: gh release create "$GITHUB_REF_NAME" files/* --repo "$GITHUB_REPOSITORY" --title "Spotify Wallpaper $GITHUB_REF_NAME" --generate-notes
+      - run: gh release create "$GITHUB_REF_NAME" files/* --repo "$GITHUB_REPOSITORY" --title "Melodix Wallpaper $GITHUB_REF_NAME" --generate-notes
         env:
           GH_TOKEN: ${{ github.token }}

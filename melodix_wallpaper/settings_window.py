@@ -15,7 +15,7 @@ class SettingsWindow(QDialog):
     def __init__(self, app):
         super().__init__()
         self.app = app
-        self.setWindowTitle(f"Spotify Wallpaper — {tr('Налаштування')}")
+        self.setWindowTitle(f"Melodix Wallpaper — {tr('Налаштування')}")
         self.setMinimumWidth(480)
         layout = QVBoxLayout(self)
         self.tabs = QTabWidget()

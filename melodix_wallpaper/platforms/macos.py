@@ -135,7 +135,7 @@ def is_covered(window):
     return ns is not None and not ns.occlusionState() & AppKit.NSWindowOcclusionStateVisible
 
 
-AGENT = Path.home() / "Library" / "LaunchAgents" / "io.github.sk1ttels.spotifywallpaper.plist"
+AGENT = Path.home() / "Library" / "LaunchAgents" / "io.github.sk1ttels.melodixwallpaper.plist"
 
 
 def is_autostart():
