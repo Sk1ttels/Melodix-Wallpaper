@@ -271,6 +271,7 @@ def setup_logging():
 
 def smoke_test(app, report):
     """Для CI: чи завантажилась сторінка, чи працює сервер і чи відповідає медіа-API ОС."""
+    SETTINGS["pause_when_covered"] = False  # інакше перевірка малювання залежить від чужих вікон
     result = {"version": __version__, "platform": sys.platform, "page": False, "media": None, "audio_module": False}
 
     def finish():
@@ -285,6 +286,11 @@ def smoke_test(app, report):
             result["audio_module"] = True
         except Exception as e:
             result["audio_module"] = f"{type(e).__name__}: {e}"
+
+        # Сторінка може працювати, а відеодрайвер — показувати чорний екран
+        image = app.view.grab().toImage()
+        colors = {image.pixel(image.width() * x // 40, image.height() * y // 40) for x in range(40) for y in range(40)}
+        result["drawn_colors"] = len(colors)
 
         # Виклики ОС, помилки яких у звичайній роботі лише пишуться в журнал
         native = {}
@@ -306,7 +312,7 @@ def smoke_test(app, report):
             result["page"] = value
             with open(report, "w", encoding="utf-8") as f:
                 json.dump(result, f, ensure_ascii=False, indent=2)
-            app.qt.exit(0 if value is True and result["media_ok"] and native_ok else 1)
+            app.qt.exit(0 if value is True and result["media_ok"] and native_ok and len(colors) > 20 else 1)
 
         app.view.page().runJavaScript("Boolean(window.wallpaperReady)", done)
 

@@ -28,8 +28,21 @@ UNUSED = re.compile(
     r"|Multimedia|SpatialAudio|Sensors|Location|Scxml|StateMachine|RemoteObjects|Test|TextToSpeech|WebView|Pdf)")
 
 
+# Ці бібліотеки мають збігатися з відеодрайвером і робочим столом користувача. Копії зі старішої
+# системи збірки ламають малювання: з чужою libgbm нова Mesa показує чорний екран.
+SYSTEM_LIBS = re.compile(
+    r"(^|/)lib(gbm|drm|EGL|GL|GLX|GLdispatch|OpenGL|stdc\+\+|gcc_s|glib-2|gobject-2|gio-2|gmodule-2|gthread-2"
+    r"|X11|X11-xcb|xcb|Xau|Xdmcp|xshmfence|xcb-(dri2|dri3|present|sync)|wayland-(client|cursor|egl|server)"
+    r"|z|expat|uuid|asound|fontconfig|freetype|fribidi|harfbuzz|graphite2|pixman-1|cairo|cairo-gobject"
+    r"|pango[a-z0-9]*-1|thai|datrie|gtk-3|gdk-3|gdk_pixbuf-2|atk-1|atk-bridge-2|atspi|epoxy|rsvg-2|glycin-2|qgtk3)"
+    r"[.\d-]*\.so")
+
+
 def needed(entries):
-    return [e for e in entries if not UNUSED.search(e[0].replace("\\", "/"))]
+    result = [e for e in entries if not UNUSED.search(e[0].replace("\\", "/"))]
+    if platform == "linux":
+        result = [e for e in result if not SYSTEM_LIBS.search(e[0])]
+    return result
 
 
 a.binaries = needed(a.binaries)
