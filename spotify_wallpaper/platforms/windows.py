@@ -158,6 +158,34 @@ def fullscreen_active():
     return right - left >= win32api.GetSystemMetrics(0) and bottom - top >= win32api.GetSystemMetrics(1)
 
 
+def is_covered(window):
+    """Чи закритий кожен монітор зі шпалерами розгорнутим або повноекранним вікном."""
+    covered = set()
+    cloaked = ctypes.c_int()
+
+    def visit(hwnd, _):
+        if not win32gui.IsWindowVisible(hwnd) or win32gui.IsIconic(hwnd) or win32gui.GetClassName(hwnd) in SYSTEM_CLASSES:
+            return
+        if win32gui.GetWindowLong(hwnd, win32con.GWL_EXSTYLE) & (win32con.WS_EX_LAYERED | win32con.WS_EX_TRANSPARENT):
+            return  # напівпрозорі оверлеї нічого не закривають
+        # Приховані UWP-вікна та вікна з інших віртуальних столів
+        ctypes.windll.dwmapi.DwmGetWindowAttribute(ctypes.c_void_p(hwnd), 14, ctypes.byref(cloaked), 4)
+        if cloaked.value:
+            return
+        monitor = int(win32api.MonitorFromWindow(hwnd, win32con.MONITOR_DEFAULTTONEAREST))
+        left, top, right, bottom = win32api.GetMonitorInfo(monitor)["Work"]
+        rect = win32gui.GetWindowRect(hwnd)
+        if rect[0] <= left and rect[1] <= top and rect[2] >= right and rect[3] >= bottom:
+            covered.add(monitor)
+
+    win32gui.EnumWindows(visit, None)
+    if window.multi_monitor:
+        needed = {int(m[0]) for m in win32api.EnumDisplayMonitors()}
+    else:
+        needed = {int(win32api.MonitorFromPoint((0, 0), win32con.MONITOR_DEFAULTTOPRIMARY))}
+    return needed <= covered
+
+
 def like():
     """Alt+Shift+B у вікні Spotify: іншого способу без входу в акаунт немає."""
     import psutil

@@ -1,0 +1,73 @@
+"""Українська — мова оригіналу, англійська — зі словника."""
+from .state import SETTINGS
+
+EN = {
+    "Київ": "Kyiv",
+    "ФОКУС": "FOCUS",
+    "ПЕРЕРВА": "BREAK",
+    "⏯ Пауза / Відтворити": "⏯ Play / Pause",
+    "⏭ Наступний трек": "⏭ Next track",
+    "⏮ Попередній трек": "⏮ Previous track",
+    "Пауза анімації": "Pause animation",
+    "Pomodoro таймер (25 / 5 хв)": "Pomodoro timer (25 / 5 min)",
+    "Редактор таймінгу тексту (Пробіл)": "Lyrics timing editor (Space)",
+    "Скинути зсув тексту (0.00с)": "Reset lyrics offset (0.00s)",
+    "Налаштування…": "Settings…",
+    "Налаштування": "Settings",
+    "Вихід": "Quit",
+    "Закрити": "Close",
+    "Вигляд": "Appearance",
+    "Тема": "Theme",
+    "Шрифт караоке": "Karaoke font",
+    "Візуалізатор": "Visualizer",
+    "Хвиля": "Wave",
+    "Смужки": "Bars",
+    "Імпульс": "Pulse",
+    "Мова": "Language",
+    "Як у системі": "Same as system",
+    "Автоматичний нічний режим (22:30–07:00)": "Automatic night mode (22:30–07:00)",
+    "Ефекти": "Effects",
+    "Пора року": "Season",
+    "За календарем": "By calendar",
+    "Зима: сніг та іній": "Winter: snow and frost",
+    "Весна: пелюстки": "Spring: petals",
+    "Літо: дощ": "Summer: rain",
+    "Осінь: листя": "Autumn: leaves",
+    "Сніг, пелюстки, дощ або листя": "Snow, petals, rain or leaves",
+    "Замерзле скло по краях (лише взимку)": "Frosted glass edges (winter only)",
+    "Аудіо-частинки на фоні": "Audio particles in the background",
+    "Бас-кільце навколо тексту": "Bass ring around the lyrics",
+    "Швидкодія": "Performance",
+    "Кадрів на секунду": "Frames per second",
+    "30 — економно": "30 — power saving",
+    "60 — плавно": "60 — smooth",
+    "Без обмежень": "Unlimited",
+    "Не малювати, коли шпалери закриті вікнами": "Stop drawing when windows cover the wallpaper",
+    "Автопауза в повноекранних програмах та іграх": "Pause in full-screen apps and games",
+    "Екран": "Screen",
+    "Розтягнути на всі монітори": "Stretch across all monitors",
+    "Звичайне вікно замість шпалер": "Regular window instead of wallpaper",
+    "Система": "System",
+    "Місто для погоди": "Weather city",
+    "Знайти": "Find",
+    "Запускати разом із системою": "Start with the system",
+    "Повідомляти про нові версії": "Notify about new versions",
+    "Колір панелі Windows під обкладинку": "Match Windows accent color to the cover",
+    "Відкрити папку з даними": "Open data folder",
+    "Місто «{}» не знайдено.": "City “{}” was not found.",
+    "Не вдалося знайти місто: {}": "Could not look up the city: {}",
+    "Не вдалося змінити автозапуск: {}": "Could not change autostart: {}",
+    "Доступна версія {}": "Version {} is available",
+    "Натисніть, щоб відкрити сторінку завантаження.": "Click to open the download page.",
+}
+
+
+def language():
+    if SETTINGS["language"] in ("uk", "en"):
+        return SETTINGS["language"]
+    from PySide6.QtCore import QLocale
+    return "uk" if any(name.startswith("uk") for name in QLocale.system().uiLanguages()[:1]) else "en"
+
+
+def tr(text):
+    return EN.get(text, text) if language() == "en" else text

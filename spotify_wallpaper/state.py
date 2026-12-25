@@ -1,4 +1,5 @@
 """Спільний стан програми, шляхи та збереження налаштувань."""
+import datetime
 import json
 import logging
 import os
@@ -29,6 +30,7 @@ def _data_dir():
 
 
 DATA_DIR = _data_dir()
+LYRICS_CACHE_DIR = DATA_DIR / "lyrics_cache"
 LYRICS_DIR = DATA_DIR / "custom_lyrics"
 SETTINGS_FILE = DATA_DIR / "settings.json"
 
@@ -43,6 +45,14 @@ SETTINGS = {
     "ring_enabled": True,
     "auto_night": True,
     "accent_sync": False,
+    "pause_when_covered": True,
+    "fps": 60,  # 0 — без обмежень
+    "season": "auto",
+    "theme": 0,
+    "font": 0,
+    "visualizer": 0,
+    "language": "auto",
+    "check_updates": True,
     "city": "Київ",
     "latitude": 50.4501,
     "longitude": 30.5234,
@@ -53,6 +63,7 @@ STATE = {
     "running": True,
     "manual_pause": False,
     "smart_paused": False,
+    "covered": False,  # шпалер не видно: не малюємо, але статистику ведемо
     "pomodoro_active": False,
     "pomodoro_end": 0.0,
     "pomodoro_mode": "work",
@@ -73,11 +84,25 @@ def is_paused():
     return STATE["manual_pause"] or STATE["smart_paused"]
 
 
+def current_season(now=None):
+    if SETTINGS["season"] != "auto":
+        return SETTINGS["season"]
+    month = (now or datetime.datetime.now()).month
+    if SETTINGS["latitude"] < 0:
+        month = (month + 5) % 12 + 1
+    return ("winter", "spring", "summer", "autumn")[month % 12 // 3]
+
+
 def load_settings():
     LYRICS_DIR.mkdir(parents=True, exist_ok=True)
+    LYRICS_CACHE_DIR.mkdir(exist_ok=True)
     try:
         saved = json.loads(SETTINGS_FILE.read_text(encoding="utf-8"))
-        SETTINGS.update({k: v for k, v in saved.items() if k in SETTINGS})
+        for key, value in saved.items():
+            default = SETTINGS.get(key)
+            # Зіпсоване вручну значення не повинно ламати запуск
+            if type(value) is type(default) or isinstance(default, float) and type(value) is int:
+                SETTINGS[key] = value
     except FileNotFoundError:
         pass
     except (OSError, ValueError, AttributeError) as e:

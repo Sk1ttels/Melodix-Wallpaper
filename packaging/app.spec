@@ -19,6 +19,21 @@ a = Analysis(
     hiddenimports=hidden,
     excludes=["tkinter", "PyQt5", "PyQt6", "PIL", "matplotlib"],
 )
+# Хуки PyInstaller тягнуть увесь QML і всі переклади, а сторінці потрібне лише ядро WebEngine
+UNUSED = re.compile(
+    r"PySide6/(Qt/)?(qml|translations/(?!(qtbase_(uk|en)|qtwebengine_locales/(uk|en-US))\.))"
+    r"|qtwebengine_devtools_resources|plugins/(qmltooling|platforminputcontexts/.*virtualkeyboard)"
+    r"|Qt6?(3D|Quick3D|QuickControls2|QuickDialogs2|QuickTemplates2|QuickEffects|QuickShapes|QuickTest|QuickParticles"
+    r"|QuickTimeline|QuickVectorImage|Graphs|Charts|DataVis|LabsStyleKit|LabsQmlModels|LabsPlatform|VirtualKeyboard"
+    r"|Multimedia|SpatialAudio|Sensors|Location|Scxml|StateMachine|RemoteObjects|Test|TextToSpeech|WebView|Pdf)")
+
+
+def needed(entries):
+    return [e for e in entries if not UNUSED.search(e[0].replace("\\", "/"))]
+
+
+a.binaries = needed(a.binaries)
+a.datas = needed(a.datas)
 pyz = PYZ(a.pure)
 icon = str(root / "packaging" / ("icon.ico" if platform == "windows" else "icon.png"))
 exe = EXE(pyz, a.scripts, exclude_binaries=True, name="SpotifyWallpaper", console=False, upx=False,

@@ -11,15 +11,17 @@ import time
 
 import psutil
 from PySide6.QtCore import QLockFile, QRect, Qt, QTimer, QUrl
-from PySide6.QtGui import QAction, QColor, QCursor, QIcon, QPainter, QPen, QPixmap
+from PySide6.QtGui import QAction, QColor, QCursor, QDesktopServices, QIcon, QPainter, QPen, QPixmap
 from PySide6.QtWebEngineCore import QWebEnginePage, QWebEngineProfile
 from PySide6.QtWebEngineWidgets import QWebEngineView
-from PySide6.QtWidgets import QApplication, QInputDialog, QMenu, QMessageBox, QSystemTrayIcon
+from PySide6.QtWidgets import QApplication, QMenu, QMessageBox, QSystemTrayIcon
 
 from . import __version__, online, platforms
 from .audio import monitor_audio
+from .i18n import language, tr
 from .server import Server
-from .state import APP_NAME, DATA_DIR, SETTINGS, STATE, load_settings, log, save_settings
+from .settings_window import SettingsWindow
+from .state import APP_NAME, DATA_DIR, SETTINGS, STATE, load_settings, log
 
 TITLE = "Spotify Live Wallpaper"
 
@@ -90,16 +92,20 @@ class App:
         self.server = server
         self.prev_down = False
         self.view = None
-        self.old_views = []
 
         self.profile = QWebEngineProfile(APP_NAME, qt)
         self.profile.setPersistentStoragePath(str(DATA_DIR / "web"))
         self.profile.setCachePath(str(DATA_DIR / "cache"))
 
+        self.settings_window = None
+        self.update_url = ""
+        self.update_version = ""
+        self.update_future = None
         self.menu = self._build_menu()
         self.tray = QSystemTrayIcon(qt.windowIcon(), qt)
         self.tray.setToolTip(TITLE)
         self.tray.setContextMenu(self.menu)
+        self.tray.messageClicked.connect(self._open_update)
         self.tray.show()
 
         self.open_view()
@@ -110,6 +116,8 @@ class App:
         self.timers = []
         self._every(50, self._poll_cursor)
         self._every(1000, self._poll_system)
+        self._every(24 * 3600 * 1000, self._check_update)
+        QTimer.singleShot(15000, self._check_update)
         psutil.cpu_percent()
         threading.Thread(target=monitor_audio, daemon=True, name="audio").start()
 
@@ -122,7 +130,7 @@ class App:
     # --- вікно ---
     def open_view(self):
         old, self.view = self.view, Wallpaper(self.profile, self.platform, self.menu)
-        self.view.load(QUrl(self.server.origin + "/"))
+        self.view.load(QUrl(f"{self.server.origin}/?lang={language()}"))
         self.view.place()
         if old:
             old.close()
@@ -140,78 +148,84 @@ class App:
             item.triggered.connect(lambda *_: fn())
             menu.addAction(item)
 
-        def toggle(text, store, key, after=None):
+        def toggle(text, key, after=None):
             item = QAction(text, menu, checkable=True)
-            item.setChecked(bool(store[key]))
+            item.setChecked(STATE[key])
 
             def changed(checked):
-                store[key] = checked
-                if store is SETTINGS:
-                    save_settings()
+                STATE[key] = checked
                 if after:
                     after()
 
             item.triggered.connect(changed)
-            menu.aboutToShow.connect(lambda: item.setChecked(bool(store[key])))
+            menu.aboutToShow.connect(lambda: item.setChecked(STATE[key]))
             menu.addAction(item)
 
         def control(name):
             return lambda: self.server.call(self.server.control(name))
 
-        action("⏯ Пауза / Відтворити", control("toggle"))
-        action("⏭ Наступний трек", control("next"))
-        action("⏮ Попередній трек", control("prev"))
+        if self.update_version:
+            action(tr("Доступна версія {}").format(self.update_version), self._open_update)
+            menu.addSeparator()
+        action(tr("⏯ Пауза / Відтворити"), control("toggle"))
+        action(tr("⏭ Наступний трек"), control("next"))
+        action(tr("⏮ Попередній трек"), control("prev"))
         menu.addSeparator()
-        toggle("Пауза анімації", STATE, "manual_pause")
-        toggle("Автопауза в іграх (Smart Mode)", SETTINGS, "smart_pause_enabled")
-        toggle("Розтягнути на всі монітори", SETTINGS, "multi_monitor", self.open_view)
-        toggle("Звичайне вікно замість шпалер", SETTINGS, "windowed", self.open_view)
+        toggle(tr("Пауза анімації"), "manual_pause")
+        toggle(tr("Pomodoro таймер (25 / 5 хв)"), "pomodoro_active", self._start_pomodoro)
+        toggle(tr("Редактор таймінгу тексту (Пробіл)"), "tap_sync_mode")
+        action(tr("Скинути зсув тексту (0.00с)"), lambda: STATE.update(reset_offset_flag=True))
         menu.addSeparator()
-        toggle("Зимовий сніг та замети", SETTINGS, "snow_enabled")
-        toggle("Замерзле скло по краях (іній)", SETTINGS, "frost_enabled")
-        toggle("Аудіо-частинки на фоні", SETTINGS, "particles_enabled")
-        toggle("Бас-кільце навколо тексту", SETTINGS, "ring_enabled")
-        toggle("Автоматичний нічний режим", SETTINGS, "auto_night")
-        if self.platform.CAN_ACCENT:
-            toggle("Колір панелі Windows під обкладинку", SETTINGS, "accent_sync")
-        menu.addSeparator()
-        toggle("Pomodoro таймер (25 / 5 хв)", STATE, "pomodoro_active", self._start_pomodoro)
-        toggle("Редактор таймінгу тексту (Пробіл)", STATE, "tap_sync_mode")
-        action("Скинути зсув тексту (0.00с)", lambda: STATE.update(reset_offset_flag=True))
-        action("Місто для погоди…", self._choose_city)
-        autostart = QAction("Запускати разом із системою", menu, checkable=True)
-        autostart.setChecked(self.platform.is_autostart())
-        autostart.triggered.connect(self._set_autostart)
-        menu.addAction(autostart)
-        menu.addSeparator()
-        action("Вихід", self.qt.quit)
+        action(tr("Налаштування…"), self.open_settings)
+        action(tr("Вихід"), self.qt.quit)
         return menu
+
+    def _rebuild_menu(self):
+        old, self.menu = self.menu, self._build_menu()
+        self.tray.setContextMenu(self.menu)
+        self.view.menu = self.menu
+        old.deleteLater()
+
+    def open_settings(self, tab=0):
+        if self.settings_window:
+            self.settings_window.close()
+            self.settings_window.deleteLater()
+        self.settings_window = SettingsWindow(self)
+        self.settings_window.tabs.setCurrentIndex(tab)
+        self.settings_window.show()
+        self.settings_window.raise_()
+        self.settings_window.activateWindow()
+
+    def change_language(self):
+        self._rebuild_menu()
+        self.open_view()
+        self.server.refresh_weather()
+        QTimer.singleShot(0, self.open_settings)  # не знищувати вікно з його ж обробника
 
     def _start_pomodoro(self):
         STATE.update(pomodoro_mode="work", pomodoro_end=time.time() + 25 * 60)
 
-    def _set_autostart(self, enabled):
-        try:
-            self.platform.set_autostart(enabled)
-        except OSError as e:
-            QMessageBox.warning(None, TITLE, f"Не вдалося змінити автозапуск: {e}")
+    # --- оновлення ---
+    def _check_update(self):
+        if SETTINGS["check_updates"]:
+            self.update_future = self.server.call(online.latest_release(self.server.http))
 
-    def _choose_city(self):
-        name, ok = QInputDialog.getText(None, TITLE, "Місто для погоди:", text=SETTINGS["city"])
-        if not ok or not name.strip():
-            return
+    def _finish_update_check(self):
+        future, self.update_future = self.update_future, None
         try:
-            place = self.server.call(online.geocode(self.server.http, name.strip())).result(10)
+            found = future.result()
         except Exception as e:
-            QMessageBox.warning(None, TITLE, f"Не вдалося знайти місто: {e or type(e).__name__}")
+            log.info("Перевірка оновлень: %s", e or type(e).__name__)
             return
-        if not place:
-            QMessageBox.warning(None, TITLE, f"Місто «{name}» не знайдено.")
-            return
-        SETTINGS.update(city=place["name"], latitude=place["latitude"], longitude=place["longitude"])
-        save_settings()
-        STATE["weather"] = ""
-        self.server.refresh_weather()
+        if found and found[0] != self.update_version:
+            self.update_version, self.update_url = found
+            self._rebuild_menu()
+            self.tray.showMessage(tr("Доступна версія {}").format(self.update_version),
+                                  tr("Натисніть, щоб відкрити сторінку завантаження."))
+
+    def _open_update(self):
+        if self.update_url:
+            QDesktopServices.openUrl(QUrl(self.update_url))
 
     # --- монітори (головний потік) ---
     def _poll_cursor(self):
@@ -238,6 +252,14 @@ class App:
         except Exception as e:
             log.debug("Повноекранний режим: %s", e)
             STATE["smart_paused"] = False
+        try:
+            STATE["covered"] = bool(SETTINGS["pause_when_covered"] and not self.view.windowed
+                                    and self.platform.is_covered(self.view))
+        except Exception as e:
+            log.debug("Перекриття вікнами: %s", e)
+            STATE["covered"] = False
+        if self.update_future and self.update_future.done():
+            self._finish_update_check()
 
 
 def setup_logging():
@@ -264,11 +286,27 @@ def smoke_test(app, report):
         except Exception as e:
             result["audio_module"] = f"{type(e).__name__}: {e}"
 
+        # Виклики ОС, помилки яких у звичайній роботі лише пишуться в журнал
+        native = {}
+        for name, check in (
+            ("covered", lambda: app.platform.is_covered(app.view)),
+            ("fullscreen", app.platform.fullscreen_active),
+            ("desktop_focused", lambda: app.platform.desktop_focused(app.view)),
+            ("autostart", app.platform.is_autostart),
+            ("settings", lambda: app.open_settings() is None),
+        ):
+            try:
+                native[name] = bool(check())
+            except Exception as e:
+                native[name] = f"{type(e).__name__}: {e}"
+        result["native"] = native
+        native_ok = all(isinstance(v, bool) for v in native.values())
+
         def done(value):
             result["page"] = value
             with open(report, "w", encoding="utf-8") as f:
                 json.dump(result, f, ensure_ascii=False, indent=2)
-            app.qt.exit(0 if value is True and result["media_ok"] else 1)
+            app.qt.exit(0 if value is True and result["media_ok"] and native_ok else 1)
 
         app.view.page().runJavaScript("Boolean(window.wallpaperReady)", done)
 

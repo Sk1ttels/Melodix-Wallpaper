@@ -50,7 +50,7 @@ def _capture(sc, mic):
                 next_check = time.monotonic() + 5
                 if _speaker_id(sc) != speaker:
                     return  # користувач перемкнув навушники / колонки
-            if is_paused():
+            if is_paused() or STATE["covered"]:
                 _silence()
                 time.sleep(0.25)
                 continue

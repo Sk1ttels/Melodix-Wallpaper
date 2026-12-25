@@ -8,9 +8,11 @@ import time
 from aiohttp import web
 
 from . import online
-from .state import NUM_BARS, SETTINGS, STATE, WEB_DIR, is_paused, log
+from .i18n import tr
+from .state import NUM_BARS, SETTINGS, STATE, WEB_DIR, current_season, is_paused, log, save_settings
 
 HOST = "127.0.0.1"
+LOOK = {"theme": 4, "font": 4, "visualizer": 3}  # скільки варіантів має кожен
 PORT = 8768  # сталий порт потрібен, щоб localStorage сторінки не губився
 
 
@@ -57,6 +59,7 @@ class Server:
         app.router.add_get("/api/lyrics", self._lyrics)
         app.router.add_get("/api/control", self._control)
         app.router.add_get("/api/accent", self._accent)
+        app.router.add_post("/api/look", self._look)
         app.router.add_post("/api/save_lrc", self._save_lrc)
         app.router.add_static("/fonts", WEB_DIR / "fonts")
         runner = web.AppRunner(app, access_log=None)
@@ -129,6 +132,10 @@ class Server:
         reset, STATE["reset_offset_flag"] = STATE["reset_offset_flag"], False
         payload = {
             "paused": paused,
+            "covered": STATE["covered"],
+            "fps": SETTINGS["fps"],
+            "season": current_season(),
+            "look": {k: SETTINGS[k] for k in LOOK},
             "bass": 0.0 if paused else STATE["bass"],
             "kick": 0.0 if paused else STATE["kick"],
             "spectrum": [0.0] * NUM_BARS if paused else STATE["spectrum"],
@@ -138,7 +145,7 @@ class Server:
             "native_clicks": self.platform.NATIVE_CLICKS,
             "can_like": self.platform.CAN_LIKE,
             "cpu": STATE["cpu_load"],
-            "weather": STATE["weather"] or f"{SETTINGS['city']} • ...",
+            "weather": STATE["weather"] or f"{tr(SETTINGS['city'])} • ...",
             "pomodoro": pomodoro_text(),
             "night": SETTINGS["auto_night"] and is_night(datetime.datetime.now()),
             "snow": SETTINGS["snow_enabled"],
@@ -196,6 +203,15 @@ class Server:
             await self.loop.run_in_executor(None, self.platform.set_accent, *rgb)
         return web.json_response({"ok": True})
 
+    async def _look(self, request):
+        """Тема, шрифт і візуалізатор, змінені кнопками на самій сторінці."""
+        data = await request.json()
+        for key, count in LOOK.items():
+            if type(data.get(key)) is int and 0 <= data[key] < count:
+                SETTINGS[key] = data[key]
+        save_settings()
+        return web.json_response({"ok": True})
+
     async def _save_lrc(self, request):
         data = await request.json()
         title, lrc = data.get("title", ""), data.get("lrc", "")
@@ -219,5 +235,5 @@ def pomodoro_text():
         STATE["pomodoro_mode"] = "work" if work else "break"
         rem = (25 if work else 5) * 60
         STATE["pomodoro_end"] = time.time() + rem
-    label = "ФОКУС" if STATE["pomodoro_mode"] == "work" else "ПЕРЕРВА"
+    label = tr("ФОКУС" if STATE["pomodoro_mode"] == "work" else "ПЕРЕРВА")
     return f"{label} {int(rem // 60):02d}:{int(rem % 60):02d}"

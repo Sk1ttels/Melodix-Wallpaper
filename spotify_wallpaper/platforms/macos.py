@@ -130,6 +130,11 @@ def fullscreen_active():
                for w in windows or [])
 
 
+def is_covered(window):
+    ns = objc.objc_object(c_void_p=int(window.winId())).window()
+    return ns is not None and not ns.occlusionState() & AppKit.NSWindowOcclusionStateVisible
+
+
 AGENT = Path.home() / "Library" / "LaunchAgents" / "io.github.sk1ttels.spotifywallpaper.plist"
 
 

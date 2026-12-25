@@ -1,7 +1,7 @@
 """Вибір реалізації під поточну ОС.
 
 Кожен модуль надає: Media, prepare(), attach(), mouse_pressed(), desktop_focused(),
-fullscreen_active(), is_autostart(), set_autostart() та прапорці NATIVE_CLICKS, CAN_*.
+fullscreen_active(), is_covered(), is_autostart(), set_autostart() та прапорці NATIVE_CLICKS, CAN_*.
 """
 import sys
 

@@ -103,25 +103,70 @@ def desktop_focused(window):
 _display = None
 
 
-def fullscreen_active():
-    """Чи активне повноекранне X11-вікно (нативні Wayland-вікна система не показує)."""
+def _with_display(fn):
+    """Нативні Wayland-вікна X-сервер не показує, тож їх ці перевірки не бачать."""
     global _display
     if not os.environ.get("DISPLAY"):
         return False
-    from Xlib import X, display, error
+    from Xlib import display, error
     try:
         _display = _display or display.Display()
-        atom = _display.intern_atom
-        active = _display.screen().root.get_full_property(atom("_NET_ACTIVE_WINDOW"), X.AnyPropertyType)
-        if not active or not active.value[0]:
-            return False
-        states = _display.create_resource_object("window", active.value[0]).get_full_property(
-            atom("_NET_WM_STATE"), X.AnyPropertyType)
-        return bool(states) and atom("_NET_WM_STATE_FULLSCREEN") in states.value
+        return fn(_display)
     except (error.XError, error.DisplayError, error.ConnectionClosedError, OSError) as e:
         log.debug("X11: %s", e)
         _display = None
         return False
+
+
+def _prop(d, window, name):
+    value = window.get_full_property(d.intern_atom(name), 0)
+    return list(value.value) if value else []
+
+
+def fullscreen_active():
+    def check(d):
+        active = _prop(d, d.screen().root, "_NET_ACTIVE_WINDOW")
+        if not active or not active[0]:
+            return False
+        states = _prop(d, d.create_resource_object("window", active[0]), "_NET_WM_STATE")
+        return d.intern_atom("_NET_WM_STATE_FULLSCREEN") in states
+
+    return _with_display(check)
+
+
+def is_covered(window):
+    """Чи закритий кожен екран зі шпалерами розгорнутим або повноекранним вікном."""
+    from PySide6.QtWidgets import QApplication
+
+    screens = QApplication.screens() if window.multi_monitor else [QApplication.primaryScreen()]
+    needed = []
+    for screen in screens:
+        g, k = screen.geometry(), screen.devicePixelRatio()
+        needed.append((g.x(), g.y(), g.width() * k, g.height() * k))
+
+    def check(d):
+        from Xlib import error
+        root = d.screen().root
+        atom = d.intern_atom
+        desktop = _prop(d, root, "_NET_CURRENT_DESKTOP")
+        centers = []
+        for wid in _prop(d, root, "_NET_CLIENT_LIST_STACKING"):
+            w = d.create_resource_object("window", wid)
+            try:
+                states = _prop(d, w, "_NET_WM_STATE")
+                on = _prop(d, w, "_NET_WM_DESKTOP")
+                if atom("_NET_WM_STATE_HIDDEN") in states or on and on[0] not in (0xFFFFFFFF, *desktop):
+                    continue
+                maximized = {atom("_NET_WM_STATE_MAXIMIZED_VERT"), atom("_NET_WM_STATE_MAXIMIZED_HORZ")} <= set(states)
+                if not maximized and atom("_NET_WM_STATE_FULLSCREEN") not in states:
+                    continue
+                g, pos = w.get_geometry(), root.translate_coords(w, 0, 0)
+                centers.append((pos.x + g.width / 2, pos.y + g.height / 2))
+            except error.XError:
+                continue  # вікно встигли закрити
+        return all(any(x <= cx < x + w and y <= cy < y + h for cx, cy in centers) for x, y, w, h in needed)
+
+    return _with_display(check)
 
 
 def _autostart_file():

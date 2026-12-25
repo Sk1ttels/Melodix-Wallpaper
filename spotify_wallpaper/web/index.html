@@ -27,6 +27,11 @@
     transition: none !important;
   }
 
+  /* За обмеженого FPS кадри цих анімацій перемикає animationLoop */
+  body.fps-limited *,
+  body.fps-limited *::before,
+  body.fps-limited *::after { animation-play-state: paused !important; }
+
   .ambient-bg {
     position: fixed;
     inset: -25%;
@@ -642,15 +647,45 @@
 const API_BASE = location.origin;
 // Назви й тексти приходять з інтернету, тож у розмітку вставляємо їх лише екранованими
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+const LANG = new URLSearchParams(location.search).get('lang') === 'en' ? 'en' : 'uk';
+const EN = {
+  "ЗАВДАННЯ НА СЬОГОДНІ": "TODAY'S TASKS", "Додати справу + Enter...": "Add a task + Enter...",
+  "ІСТОРІЯ ТРЕКІВ": "TRACK HISTORY", "Натискай": "Press", "ПРОБІЛ": "SPACE",
+  "у такт початку кожного рядка (": "as each line starts (", "Зберегти LRC": "Save LRC",
+  "УВІМКНИ ТРЕК У SPOTIFY": "PLAY A TRACK ON SPOTIFY", "Очікування Spotify...": "Waiting for Spotify...",
+  "Попередній трек": "Previous track", "Пауза / Відтворити": "Play / Pause", "Наступний трек": "Next track",
+  "Зберегти в Уподобані Spotify": "Save to Liked Songs", "Історія прослуханих треків": "Listening history",
+  "Запусти музику в програмі": "Start some music in the app", "Клікніть для перемотування": "Click to seek",
+  "Підкрутити затримку тексту (стрілки Вліво/Вправо)": "Adjust lyrics delay (Left/Right arrows)",
+  "-0.1с": "-0.1s", "+0.1с": "+0.1s", "Час прослуховування сьогодні": "Listening time today",
+  "🧹 СНІГ": "🧹 SNOW", "Почистити сніг та іній": "Clear snow and frost", "Змінити шрифт караоке": "Change karaoke font",
+  "Змінити тему шпалер": "Change theme", "Змінити стиль візуалізатора": "Change visualizer style",
+  "ХВИЛЯ": "WAVE", "СМУЖКИ": "BARS", "ІМПУЛЬС": "PULSE", "Сьогодні": "Today", "Топ": "Top", "хв": "min", "с": "s",
+  "Поки що порожньо": "Nothing here yet", "Пауза": "Paused"
+};
+const T = (s) => LANG === 'en' ? (EN[s] ?? s) : s;
+if (LANG === 'en') {
+  document.documentElement.lang = 'en';
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) {
+    const node = walker.currentNode, key = node.textContent.trim();
+    if (EN[key]) node.textContent = node.textContent.replace(key, () => EN[key]);
+  }
+  for (const el of document.querySelectorAll('[title], [placeholder]')) {
+    if (el.title) el.title = T(el.title);
+    if (el.placeholder) el.placeholder = T(el.placeholder);
+  }
+}
 const NL = String.fromCharCode(10);
 
 let lyricsOffset = parseFloat(localStorage.getItem('spotify_lyrics_offset') || '0.0');
-document.getElementById('offsetVal').textContent = `${lyricsOffset >= 0 ? '+' : ''}${lyricsOffset.toFixed(2)}с`;
+document.getElementById('offsetVal').textContent = `${lyricsOffset >= 0 ? '+' : ''}${lyricsOffset.toFixed(2)}${T('с')}`;
 
 function changeOffset(delta) {
   lyricsOffset = Math.round((lyricsOffset + delta) * 100) / 100;
   localStorage.setItem('spotify_lyrics_offset', lyricsOffset);
-  document.getElementById('offsetVal').textContent = `${lyricsOffset >= 0 ? '+' : ''}${lyricsOffset.toFixed(2)}с`;
+  document.getElementById('offsetVal').textContent = `${lyricsOffset >= 0 ? '+' : ''}${lyricsOffset.toFixed(2)}${T('с')}`;
 }
 
 let todos = JSON.parse(localStorage.getItem('spotify_wall_todos') || '[]');
@@ -716,13 +751,13 @@ function renderHistory() {
   for (const [art, sec] of Object.entries(statsData.artists || {})) {
     if (sec > maxSec) { maxSec = sec; topArtist = art; }
   }
-  const topLabel = topArtist ? ` • Топ: ${topArtist}` : '';
-  document.getElementById('wrappedStats').textContent = `Сьогодні: ${mins} хв${topLabel}`;
-  document.getElementById('wrappedMiniBadge').textContent = `🎵 ${mins} хв`;
+  const topLabel = topArtist ? ` • ${T('Топ')}: ${topArtist}` : '';
+  document.getElementById('wrappedStats').textContent = `${T('Сьогодні')}: ${mins} ${T('хв')}${topLabel}`;
+  document.getElementById('wrappedMiniBadge').textContent = `🎵 ${mins} ${T('хв')}`;
 
   const listEl = document.getElementById('histList');
   if (trackHistory.length === 0) {
-    listEl.innerHTML = `<div class="hist-item"><span class="hist-name" style="opacity:0.5;">Поки що порожньо</span></div>`;
+    listEl.innerHTML = `<div class="hist-item"><span class="hist-name" style="opacity:0.5;">${T('Поки що порожньо')}</span></div>`;
     return;
   }
   listEl.innerHTML = trackHistory.map(item => `
@@ -738,13 +773,33 @@ function toggleHistory() {
 }
 renderHistory();
 
+// Вигляд змінюють і кнопки тут, і вікно налаштувань, тому зберігає його програма
+let lookChangedAt = -Infinity;
+function saveLook() {
+  lookChangedAt = performance.now();
+  fetch(`${API_BASE}/api/look`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ theme: themeIdx, font: fontIdx, visualizer: specMode })
+  }).catch(() => {});
+}
+function syncLook(look) {
+  if (performance.now() - lookChangedAt < 1500) return;
+  if (look.theme !== themeIdx) { themeIdx = look.theme; coverBoxEl.style.transform = ''; applyTheme(); }
+  if (look.font !== fontIdx) { fontIdx = look.font; applyFont(); }
+  if (look.visualizer !== specMode) {
+    specMode = look.visualizer;
+    document.getElementById('specModeBtn').textContent = SPEC_MODES[specMode];
+  }
+}
+
 const THEMES = [
   { id: "theme-neon", label: "NEON" },
   { id: "theme-vinyl", label: "VINYL" },
   { id: "theme-cyber", label: "CYBER" },
   { id: "theme-minimal", label: "MINIMAL" }
 ];
-let themeIdx = parseInt(localStorage.getItem('spotify_theme_idx') || '0', 10) % THEMES.length;
+let themeIdx = 0;
 function applyTheme() {
   THEMES.forEach(t => document.body.classList.remove(t.id));
   document.body.classList.add(THEMES[themeIdx].id);
@@ -752,7 +807,7 @@ function applyTheme() {
 }
 function cycleTheme() {
   themeIdx = (themeIdx + 1) % THEMES.length;
-  localStorage.setItem('spotify_theme_idx', themeIdx);
+  saveLook();
   applyTheme();
 }
 applyTheme();
@@ -763,7 +818,7 @@ const FONTS = [
   { id: "font-cyber", label: "MONO" },
   { id: "font-serif", label: "SERIF" }
 ];
-let fontIdx = parseInt(localStorage.getItem('spotify_font_idx') || '0', 10) % FONTS.length;
+let fontIdx = 0;
 function applyFont() {
   FONTS.forEach(f => document.body.classList.remove(f.id));
   document.body.classList.add(FONTS[fontIdx].id);
@@ -771,18 +826,18 @@ function applyFont() {
 }
 function cycleFont() {
   fontIdx = (fontIdx + 1) % FONTS.length;
-  localStorage.setItem('spotify_font_idx', fontIdx);
+  saveLook();
   applyFont();
 }
 applyFont();
 
-const SPEC_MODES = ["ХВИЛЯ", "СМУЖКИ", "ІМПУЛЬС"];
-let specMode = parseInt(localStorage.getItem('spotify_spec_mode') || '0', 10) % SPEC_MODES.length;
+const SPEC_MODES = ["ХВИЛЯ", "СМУЖКИ", "ІМПУЛЬС"].map(T);
+let specMode = 0;
 document.getElementById('specModeBtn').textContent = SPEC_MODES[specMode];
 
 function cycleSpecMode() {
   specMode = (specMode + 1) % SPEC_MODES.length;
-  localStorage.setItem('spotify_spec_mode', specMode);
+  saveLook();
   document.getElementById('specModeBtn').textContent = SPEC_MODES[specMode];
 }
 
@@ -853,12 +908,11 @@ window.addEventListener('keydown', (e) => {
   }
 });
 
-const TARGET_FPS = 200;
-const FRAME_INTERVAL = 1000 / TARGET_FPS;
+let frameInterval = 1000 / 60;
+let isCovered = false;
+let season = 'winter';
 const FX_INTERVAL = 1000 / 75;
 
-const DAYS_UA = ["Неділя", "Понеділок", "Вівторок", "Середа", "Четвер", "П’ятниця", "Субота"];
-const MONTHS_UA = ["січня", "лютого", "березня", "квітня", "травня", "червня", "липня", "серпня", "вересня", "жовтня", "листопада", "грудня"];
 
 let currentTrackKey = "";
 let parsedLines = [];
@@ -997,6 +1051,7 @@ function spawnSnowball(x, y) {
     const ang = (Math.PI * 2 * i) / 18 + Math.random() * 0.2;
     const spd = 2.2 + Math.random() * 4.5;
     snowballs.push({
+      color: SEASON_COLORS[season][i % SEASON_COLORS[season].length],
       x, y,
       vx: Math.cos(ang) * spd,
       vy: Math.sin(ang) * spd - 1.5,
@@ -1027,11 +1082,19 @@ function resizeCanvases() {
 window.addEventListener('resize', resizeCanvases);
 resizeCanvases();
 
+const DAYS_UA = ["Неділя", "Понеділок", "Вівторок", "Середа", "Четвер", "П’ятниця", "Субота"];
+const MONTHS_UA = ["січня", "лютого", "березня", "квітня", "травня", "червня", "липня", "серпня", "вересня", "жовтня", "листопада", "грудня"];
+
+function dateText(now) {
+  if (LANG === 'en') return now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+  return `${DAYS_UA[now.getDay()]}, ${now.getDate()} ${MONTHS_UA[now.getMonth()]}`;
+}
+
 function updateClock() {
   if (isEcoPaused) return;
   const now = new Date();
   document.getElementById('clockBig').textContent = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-  document.getElementById('dateBig').textContent = `${DAYS_UA[now.getDay()]}, ${now.getDate()} ${MONTHS_UA[now.getMonth()]}`;
+  document.getElementById('dateBig').textContent = dateText(now);
 }
 setInterval(updateClock, 1000);
 updateClock();
@@ -1211,7 +1274,7 @@ async function pollSpotify() {
     if (data.reset_offset) {
       lyricsOffset = 0.0;
       localStorage.setItem('spotify_lyrics_offset', '0.0');
-      document.getElementById('offsetVal').textContent = '+0.00с';
+      document.getElementById('offsetVal').textContent = '+0.00' + T('с');
     }
 
     if (typeof data.cpu === 'number') document.getElementById('cpuBadge').textContent = `CPU ${data.cpu}%`;
@@ -1229,7 +1292,7 @@ async function pollSpotify() {
 
     if (typeof data.snow === 'boolean') {
       snowEnabled = data.snow;
-      document.getElementById('clearSnowBtn').style.display = snowEnabled ? 'inline-block' : 'none';
+      document.getElementById('clearSnowBtn').style.display = (snowEnabled || frostEnabled) && season === 'winter' ? 'inline-block' : 'none';
     }
     if (typeof data.frost === 'boolean') frostEnabled = data.frost;
     if (typeof data.particles === 'boolean') particlesEnabled = data.particles;
@@ -1254,6 +1317,17 @@ async function pollSpotify() {
       document.body.classList.remove('tapsync-active');
     }
 
+    if (data.look) syncLook(data.look);
+    if (data.season) season = data.season;
+    frameInterval = data.fps ? 1000 / data.fps : 0;
+    document.body.classList.toggle('fps-limited', data.fps > 0);
+    if (Boolean(data.covered) !== isCovered) {
+      isCovered = !isCovered;
+      if (!isCovered && !isEcoPaused) requestAnimationFrame(animationLoop);
+    }
+    // Коли шпалер не видно, трек і статистику оновлюємо, але нічого не малюємо
+    if (!data.paused) document.body.classList.toggle('eco-paused', isCovered);
+
     if (data.paused) {
       if (!isEcoPaused) {
         isEcoPaused = true;
@@ -1262,10 +1336,9 @@ async function pollSpotify() {
       return;
     } else if (isEcoPaused) {
       isEcoPaused = false;
-      document.body.classList.remove('eco-paused');
       lastSyncTime = performance.now();
       updateClock();
-      requestAnimationFrame(animationLoop);
+      if (!isCovered) requestAnimationFrame(animationLoop);
     }
 
     targetBass = data.bass || 0;
@@ -1333,6 +1406,78 @@ async function pollSpotify() {
   }
 }
 
+const SEASON_COLORS = {
+  spring: ['255, 183, 205', '255, 209, 220', '250, 160, 190'],
+  autumn: ['214, 120, 40', '190, 70, 35', '226, 170, 60'],
+  summer: ['170, 205, 235'],
+  winter: ['255, 255, 255']
+};
+const falling = Array.from({ length: 70 }, (_, i) => ({
+  x: Math.random() * window.innerWidth,
+  y: Math.random() * window.innerHeight,
+  size: 0.7 + Math.random() * 0.6,
+  phase: Math.random() * Math.PI * 2,
+  spin: (Math.random() - 0.5) * 0.05,
+  alpha: 0.45 + Math.random() * 0.45,
+  color: i
+}));
+
+function drawSeason(w, h, cursorX, cursorY) {
+  const rain = season === 'summer';
+  const colors = SEASON_COLORS[season];
+  const count = season === 'spring' ? 45 : (rain ? falling.length : 35);
+  for (let i = 0; i < count; i++) {
+    const p = falling[i];
+    const dx = p.x - cursorX, dy = p.y - cursorY;
+    const dist = Math.hypot(dx, dy);
+    if (!rain && dist < 130 && dist > 1) {
+      p.x += (dx / dist) * (1 - dist / 130) * 4;
+      p.y += (dy / dist) * (1 - dist / 130) * 4;
+    }
+    p.phase += rain ? 0 : 0.02 + Math.abs(p.spin) * 0.5;
+    p.y += rain ? 13 + p.size * 6 : (0.7 + p.size * 0.7) * (1 + currentBass * 0.4);
+    p.x += (rain ? -1.2 : Math.sin(p.phase) * 1.1) + currentKick * 1.5;
+    if (p.y > h + 20) { p.y = -20; p.x = Math.random() * w; }
+    if (p.x > w + 20) p.x = -20;
+    if (p.x < -20) p.x = w + 20;
+
+    const color = colors[p.color % colors.length];
+    if (rain) {
+      fxCtx.beginPath();
+      fxCtx.moveTo(p.x, p.y);
+      fxCtx.lineTo(p.x + 1.4, p.y - 16 - p.size * 10);
+      fxCtx.strokeStyle = `rgba(${color}, ${(p.alpha * 0.45).toFixed(2)})`;
+      fxCtx.lineWidth = 1.2;
+      fxCtx.stroke();
+      continue;
+    }
+    fxCtx.save();
+    fxCtx.translate(p.x, p.y);
+    fxCtx.rotate(p.phase + p.color);
+    fxCtx.scale(p.size, p.size * (0.45 + 0.55 * Math.abs(Math.cos(p.phase * 0.8))));
+    fxCtx.fillStyle = `rgba(${color}, ${p.alpha.toFixed(2)})`;
+    fxCtx.beginPath();
+    if (season === 'spring') {
+      fxCtx.moveTo(0, 8);
+      fxCtx.bezierCurveTo(-9, 1, -5, -9, 0, -5);
+      fxCtx.bezierCurveTo(5, -9, 9, 1, 0, 8);
+      fxCtx.fill();
+    } else {
+      fxCtx.moveTo(0, -13);
+      fxCtx.quadraticCurveTo(10, -2, 0, 13);
+      fxCtx.quadraticCurveTo(-10, -2, 0, -13);
+      fxCtx.fill();
+      fxCtx.beginPath();
+      fxCtx.moveTo(0, -10);
+      fxCtx.lineTo(0, 18);
+      fxCtx.strokeStyle = `rgba(70, 35, 15, ${(p.alpha * 0.8).toFixed(2)})`;
+      fxCtx.lineWidth = 1;
+      fxCtx.stroke();
+    }
+    fxCtx.restore();
+  }
+}
+
 function drawFxLayer(now) {
   const w = fxCanvas.width, h = fxCanvas.height;
   fxCtx.clearRect(0, 0, w, h);
@@ -1343,14 +1488,16 @@ function drawFxLayer(now) {
   prevCursorX = cursorX;
   const palette = [c1Rgb, c2Rgb, c3Rgb];
 
-  if (frostEnabled) {
+  if (frostEnabled && season === 'winter') {
     if (Math.abs(cursorVelX) > 0.5 || mouseDown) {
       wipeFrostAt(cursorX, cursorY, mouseDown ? 95 : 65);
     }
     fxCtx.drawImage(frostCanvas, 0, 0);
   }
 
-  if (snowEnabled) {
+  if (snowEnabled && season !== 'winter') drawSeason(w, h, cursorX, cursorY);
+
+  if (snowEnabled && season === 'winter') {
     const groundY = h - 48;
     const bassWind = currentKick * 1.5;
 
@@ -1463,7 +1610,7 @@ function drawFxLayer(now) {
     if (sb.alpha <= 0) { snowballs.splice(i, 1); continue; }
     fxCtx.beginPath();
     fxCtx.arc(sb.x, sb.y, sb.r, 0, Math.PI * 2);
-    fxCtx.fillStyle = `rgba(255, 255, 255, ${sb.alpha.toFixed(2)})`;
+    fxCtx.fillStyle = `rgba(${sb.color}, ${sb.alpha.toFixed(2)})`;
     fxCtx.fill();
   }
 
@@ -1563,12 +1710,33 @@ function drawSpectrum() {
   }
 }
 
+let loopStamp = -1;
+let cssSteppedAt = 0;
+function stepCssAnimations() {
+  const now = performance.now();
+  const dt = Math.min(100, now - cssSteppedAt);
+  cssSteppedAt = now;
+  for (const a of document.getAnimations()) {
+    if (!(a instanceof CSSAnimation)) continue;
+    if (a.animationName === 'vinylSpin' && !isPlaying) continue;
+    a.currentTime = (a.currentTime || 0) + dt;
+  }
+}
+
 function animationLoop(now) {
-  if (isEcoPaused) return;
+  if (isEcoPaused || isCovered || loopStamp === now) return;
+  loopStamp = now;
   requestAnimationFrame(animationLoop);
 
-  if (now - lastFrameTime < FRAME_INTERVAL * 0.9) return;
-  lastFrameTime = now;
+  const sinceFrame = now - lastFrameTime;
+  if (frameInterval) {
+    if (sinceFrame < frameInterval - 1) return;
+    stepCssAnimations();
+    // Залишок переносимо, щоб 60 к/с на екрані 144 Гц не перетворилися на 48
+    lastFrameTime = now - (sinceFrame < frameInterval * 2 ? Math.max(0, sinceFrame - frameInterval) : 0);
+  } else {
+    lastFrameTime = now;
+  }
 
   currentCursor[0] += (targetCursor[0] - currentCursor[0]) * 0.12;
   currentCursor[1] += (targetCursor[1] - currentCursor[1]) * 0.12;
@@ -1599,7 +1767,7 @@ function animationLoop(now) {
     const secInt = Math.floor(curPos);
     if (secInt !== lastTimerSec) {
       lastTimerSec = secInt;
-      timerTxtEl.textContent = `${formatTime(curPos)} / ${formatTime(duration)}` + (isPlaying ? '' : ' • Пауза');
+      timerTxtEl.textContent = `${formatTime(curPos)} / ${formatTime(duration)}` + (isPlaying ? '' : ' • ' + T('Пауза'));
     }
   }
 
