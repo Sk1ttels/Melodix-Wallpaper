@@ -9,6 +9,7 @@ import signal
 import sys
 import threading
 import time
+from urllib.parse import quote
 
 import psutil
 from PySide6.QtCore import QCoreApplication, QLockFile, QRect, Qt, QTimer, QUrl
@@ -26,6 +27,7 @@ from .settings_window import LyricsWindow, SettingsWindow, TimingWindow
 from .state import APP_NAME, DATA_DIR, SETTINGS, STATE, load_settings, log
 
 TITLE = "Melodix Wallpaper"
+QUIZ_URL = "https://sk1ttels.github.io/Melodix/#artist="
 
 
 def make_icon(size=256):
@@ -201,6 +203,7 @@ class App:
         action(tr("⏯ Пауза / Відтворити"), control("toggle"))
         action(tr("⏭ Наступний трек"), control("next"))
         action(tr("⏮ Попередній трек"), control("prev"))
+        action(tr("🎵 Вгадай пісні цього виконавця"), self.play_quiz)
         menu.addSeparator()
         toggle(tr("Пауза анімації"), "manual_pause")
         toggle(tr("Pomodoro таймер (25 / 5 хв)"), "pomodoro_active", self._start_pomodoro)
@@ -245,6 +248,13 @@ class App:
         self.editor.show()
         self.editor.raise_()
         self.editor.activateWindow()
+
+    def play_quiz(self):
+        """Відкриває Melodix із піснями виконавця, який зараз грає. Ім'я лежить після #, тому на сервер сайту не йде."""
+        if not self.server.track or not self.server.track[1]:
+            self.tray.showMessage(TITLE, tr("Спершу увімкніть пісню у Spotify."))
+            return
+        QDesktopServices.openUrl(QUrl.fromEncoded((QUIZ_URL + quote(self.server.track[1], safe="")).encode()))
 
     def add_task(self):
         text, ok = QInputDialog.getText(None, TITLE, tr("Нове завдання:"))

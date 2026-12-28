@@ -8,6 +8,7 @@ EN = {
     "⏯ Пауза / Відтворити": "⏯ Play / Pause",
     "⏭ Наступний трек": "⏭ Next track",
     "⏮ Попередній трек": "⏮ Previous track",
+    "🎵 Вгадай пісні цього виконавця": "🎵 Guess songs by this artist",
     "Пауза анімації": "Pause animation",
     "Pomodoro таймер (25 / 5 хв)": "Pomodoro timer (25 / 5 min)",
     "Додати завдання…": "Add a task…",
